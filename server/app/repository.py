@@ -1,0 +1,131 @@
+"""永続化層(生 sqlite3)。ドメインの型(Customer/Invoice/LineItem)を読み書きする。
+
+API/HTTP には依存しない。接続はオペレーション毎に開閉する(小規模なら十分・単純)。
+ドメインの不変条件はエンティティ側(__post_init__)で守られているので、ここは I/O に徹する。
+"""
+
+from decimal import Decimal
+
+from app.db import connect
+from app.domain import Customer, Invoice, LineItem
+
+
+# --- 取引先 ---------------------------------------------------------------
+
+def create_customer(db_path: str, customer: Customer) -> Customer:
+    with connect(db_path) as conn:
+        cur = conn.execute("INSERT INTO customers (name) VALUES (?)", (customer.name,))
+        return Customer(name=customer.name, id=cur.lastrowid)
+
+
+def get_customer(db_path: str, customer_id: int) -> Customer | None:
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, name FROM customers WHERE id = ?", (customer_id,)
+        ).fetchone()
+    return _row_to_customer(row) if row else None
+
+
+def list_customers(db_path: str) -> list[Customer]:
+    with connect(db_path) as conn:
+        rows = conn.execute("SELECT id, name FROM customers ORDER BY id").fetchall()
+    return [_row_to_customer(r) for r in rows]
+
+
+def update_customer(db_path: str, customer_id: int, customer: Customer) -> Customer | None:
+    with connect(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE customers SET name = ? WHERE id = ?", (customer.name, customer_id)
+        )
+        if cur.rowcount == 0:
+            return None
+    return Customer(name=customer.name, id=customer_id)
+
+
+def delete_customer(db_path: str, customer_id: int) -> bool:
+    with connect(db_path) as conn:
+        cur = conn.execute("DELETE FROM customers WHERE id = ?", (customer_id,))
+        return cur.rowcount > 0
+
+
+# --- 請求書 ---------------------------------------------------------------
+
+def create_invoice(db_path: str, invoice: Invoice) -> Invoice:
+    """請求書本体＋明細を1トランザクションで保存する。"""
+    with connect(db_path) as conn:
+        cur = conn.execute(
+            "INSERT INTO invoices (customer_id, issue_date) VALUES (?, ?)",
+            (invoice.customer_id, invoice.issue_date),
+        )
+        invoice_id = cur.lastrowid
+        conn.executemany(
+            """INSERT INTO invoice_lines
+                   (invoice_id, description, quantity, unit_price, tax_rate)
+               VALUES (?, ?, ?, ?, ?)""",
+            [
+                (invoice_id, ln.description, ln.quantity, ln.unit_price, str(ln.tax_rate))
+                for ln in invoice.lines
+            ],
+        )
+    return Invoice(
+        customer_id=invoice.customer_id,
+        issue_date=invoice.issue_date,
+        lines=invoice.lines,
+        id=invoice_id,
+    )
+
+
+def get_invoice(db_path: str, invoice_id: int) -> Invoice | None:
+    with connect(db_path) as conn:
+        head = conn.execute(
+            "SELECT id, customer_id, issue_date FROM invoices WHERE id = ?",
+            (invoice_id,),
+        ).fetchone()
+        if head is None:
+            return None
+        line_rows = conn.execute(
+            """SELECT description, quantity, unit_price, tax_rate
+                   FROM invoice_lines WHERE invoice_id = ? ORDER BY id""",
+            (invoice_id,),
+        ).fetchall()
+    return _rows_to_invoice(head, line_rows)
+
+
+def list_invoices(db_path: str) -> list[Invoice]:
+    with connect(db_path) as conn:
+        heads = conn.execute(
+            "SELECT id, customer_id, issue_date FROM invoices ORDER BY id"
+        ).fetchall()
+        invoices: list[Invoice] = []
+        for head in heads:
+            line_rows = conn.execute(
+                """SELECT description, quantity, unit_price, tax_rate
+                       FROM invoice_lines WHERE invoice_id = ? ORDER BY id""",
+                (head["id"],),
+            ).fetchall()
+            invoices.append(_rows_to_invoice(head, line_rows))
+    return invoices
+
+
+# --- 変換ヘルパ -----------------------------------------------------------
+
+def _row_to_customer(row) -> Customer:
+    return Customer(name=row["name"], id=row["id"])
+
+
+def _rows_to_invoice(head, line_rows) -> Invoice:
+    lines = tuple(
+        LineItem(
+            description=r["description"],
+            quantity=r["quantity"],
+            unit_price=r["unit_price"],
+            tax_rate=Decimal(r["tax_rate"]),
+        )
+        for r in line_rows
+    )
+    return Invoice(
+        customer_id=head["customer_id"],
+        issue_date=head["issue_date"],
+        lines=lines,
+        id=head["id"],
+    )
