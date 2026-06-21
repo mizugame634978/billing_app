@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from app import repository
+from app import config, repository
 from app.render import render_invoice_html
 from app.db import default_db_path
 from app.domain import (
@@ -50,7 +50,8 @@ class LineItemIn(BaseModel):
     description: str
     quantity: int
     unit_price: int
-    tax_rate: float = float(TAX_STANDARD)  # 0.10 / 0.08。既定は標準税率。
+    # 既定税率は config の単一ソースから(#0013)。default_factory で生成時に解決する。
+    tax_rate: float = Field(default_factory=lambda: float(config.default_tax_rate()))
 
 
 class LineItemOut(BaseModel):
@@ -115,6 +116,21 @@ class InvoiceOut(BaseModel):
     paid: int
     balance: int
     status: str
+
+
+class TaxRatesOut(BaseModel):
+    rates: list[float]
+    default: float
+
+
+# --- 税率(設定の単一ソース、#0013) ---------------------------------------
+
+@router.get("/tax-rates", response_model=TaxRatesOut)
+def get_tax_rates() -> TaxRatesOut:
+    return TaxRatesOut(
+        rates=[float(r) for r in config.available_tax_rates()],
+        default=float(config.default_tax_rate()),
+    )
 
 
 # --- 発行者(自社情報) ----------------------------------------------------

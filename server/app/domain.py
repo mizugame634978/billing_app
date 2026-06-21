@@ -9,13 +9,15 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_DOWN
 
+from app import config
+
 # 適格請求書発行事業者の登録番号: 半角 'T' + ASCII 数字13桁。
 # [0-9] は ASCII のみなので全角数字(str.isdigit() が True を返す)を弾ける。
 _REGISTRATION_NUMBER = re.compile(r"^T[0-9]{13}$")
 
-# 日本の消費税率
-TAX_STANDARD = Decimal("0.10")  # 標準税率 10%
-TAX_REDUCED = Decimal("0.08")   # 軽減税率 8%(飲食料品・定期購読新聞など)
+# 税率は config に集約(#0013)。後方互換のため別名を残すが、実体は config の値。
+TAX_STANDARD = config.STANDARD_RATE  # 標準税率 10%
+TAX_REDUCED = config.REDUCED_RATE    # 軽減税率 8%
 
 
 @dataclass(frozen=True)
@@ -25,14 +27,17 @@ class LineItem:
     description: str
     quantity: int
     unit_price: int                       # 税抜単価(円・整数)
-    tax_rate: Decimal = TAX_STANDARD
+    tax_rate: Decimal | None = None       # None なら config の既定税率を使う
 
     def __post_init__(self) -> None:
+        if self.tax_rate is None:
+            # 既定税率は config から取得(直書きしない)。frozen なので object.__setattr__。
+            object.__setattr__(self, "tax_rate", config.default_tax_rate())
         if self.quantity < 0:
             raise ValueError("数量は負にできない")
         if self.unit_price < 0:
             raise ValueError("単価は負にできない")
-        if self.tax_rate not in (TAX_STANDARD, TAX_REDUCED):
+        if self.tax_rate not in config.available_tax_rates():
             raise ValueError(f"未対応の税率: {self.tax_rate}")
 
     @property
@@ -70,7 +75,7 @@ def tax_breakdown(items: list[LineItem]) -> list[TaxBreakdownItem]:
     端数処理は calculate_totals と同じルール(税率ごとに1回・円未満切り捨て)。
     """
     result: list[TaxBreakdownItem] = []
-    for rate in (TAX_STANDARD, TAX_REDUCED):
+    for rate in config.available_tax_rates():
         taxable = sum(item.amount for item in items if item.tax_rate == rate)
         if taxable > 0:
             tax = _truncate_yen(Decimal(taxable) * rate)
@@ -115,7 +120,7 @@ def calculate_totals(items: list[LineItem]) -> InvoiceTotals:
     """
     subtotal = sum(item.amount for item in items)
     tax = 0
-    for rate in (TAX_STANDARD, TAX_REDUCED):
+    for rate in config.available_tax_rates():
         taxable = sum(item.amount for item in items if item.tax_rate == rate)
         tax += _truncate_yen(Decimal(taxable) * rate)
     return InvoiceTotals(subtotal=subtotal, tax=tax, total=subtotal + tax)
