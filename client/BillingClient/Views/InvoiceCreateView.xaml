@@ -10,6 +10,12 @@
         <StackPanel Margin="12">
             <TextBlock Text="請求書の作成" FontWeight="Bold" FontSize="16" Margin="0,0,0,12" />
 
+            <!-- API 失敗の表示(#0012)。HasError のときだけ出る。 -->
+            <Border x:Name="ErrorBorder" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
+                    Background="#FDE7E9" BorderBrush="#D9534F" BorderThickness="1" Padding="6" Margin="0,0,0,8">
+                <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage, Mode=OneWay}" Foreground="#B02A37" TextWrapping="Wrap" />
+            </Border>
+
             <Button x:Name="LoadButton" Content="取引先一覧を読込" Command="{Binding LoadCommand}" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8" />
 
             <ComboBox x:Name="CustomerCombo"
