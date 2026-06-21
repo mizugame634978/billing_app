@@ -35,6 +35,17 @@
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
 - スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
 
+### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006
+WPF の起動健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
+- 仕組み: 環境変数 `BILLING_UI_SMOKE`(出力 PNG パス)を付けて WPF を実起動 → 実際の Prism 起動パス
+  (App → CreateShell → region 流し込み → Shell 表示)を通す → 描画完了で Shell を
+  `RenderTargetBitmap` で PNG に焼き、region/VM の結線を assert して `exit 0` で自動終了する。
+  ハング防止のフォールバックタイマーで**必ず終わる**。
+- エージェントの確認方法: `pwsh -File scripts/ui-smoke.ps1` の exit code(機械判定)＋ 生成された
+  `artifacts/shell-smoke.png` を Read して目視確認(視覚判定)。
+- 効果の実証: 初回実行で `dotnet build` が通る XAML バインドの実行時バグ(`Run.Text` の既定 TwoWay が
+  読み取り専用 `Amount` に書けず例外)を捕捉。ビルドだけでは拾えない不具合を自走で検出できる。
+
 ## 4.5 受け入れテスト必須ルール
 外側ループで issue に着手する前に、**その issue に「## テスト内容(完了条件)」見出しと具体的な
 テスト名があるか**を確認する。無ければ**実装に着手せず**、その issue に

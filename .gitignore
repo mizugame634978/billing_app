@@ -9,5 +9,8 @@ __pycache__/
 [Bb]in/
 [Oo]bj/
 
+# 自走スモークの成果物(PNG など)。コミットしない。
+artifacts/
+
 # Claude Code 個人ローカル設定(共有しない)
 .claude/settings.local.json
