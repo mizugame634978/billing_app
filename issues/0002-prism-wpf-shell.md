@@ -9,7 +9,8 @@ Prism のアプリ層(PrismApplication / DI / region)を最小構成で立ち上
 
 ## スコープ
 やること:
-- `BillingClient`(WPF, net10.0-windows)を作成し Prism.DryIoc.Wpf を導入。
+- `BillingClient`(WPF, net10.0-windows)を作成し Prism.DryIoc(8 系の WPF ホスト, 8.1.97)を導入。
+  ※ `Prism.DryIoc.Wpf` は 9 系の名前。8 系では `Prism.DryIoc` が WPF 対応を内包する(#0005 参照)。
 - `PrismApplication` 派生 App、Shell ウィンドウに region を1つ、`BillingClient.Core` の
   `NewLineItemViewModel` を表示する View を region に登録。
 - ViewModelLocator で View↔VM を自動結合。
