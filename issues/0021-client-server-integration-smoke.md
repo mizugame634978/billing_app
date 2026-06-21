@@ -1,6 +1,6 @@
 # #0021 クライアント↔実サーバ 結合スモーク(別レーン)
 
-- status: open
+- status: done
 - created: 2026-06-22
 
 ## 目的 / 背景
@@ -33,6 +33,16 @@ ui-smoke(UI の見た目・操作)に対して、これは**データ/HTTP 契�
 - 前提が無い環境(uv 不在など)では明確に失敗/スキップ理由が出る。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - `BillingClient.IntegrationTests`(xUnit)+ `ServerFixture`(IAsyncLifetime): 空きポート取得 →
+    `uv run uvicorn app.main:app` を一時 DB(`BILLING_DB`)で起動 → `/health` 待ち → テスト後 kill。
+    出力は非同期に汲み出してバッファ詰まり回避、失敗時はサーバログを診断に出す。
+  - 実 HTTP テスト5件: 税率往復 / 請求書作成→取得(合計・税率別内訳・status=unpaid・balance)/
+    入金(partial→paid の残高遷移)/ 一覧に含まれる / 印刷 HTML(発行者設定→登録番号・取引先・税込)。
+    取引先・発行者のseed は `BillingJson.Options`(snake_case)で raw HTTP。
+  - `scripts/integration.ps1`(別レーン)。slnx に追加。docs(autonomy-harness §4)/ CLAUDE.md に明記。
+    `check.ps1` には入れない(決定性維持)。
+- 検証: `pwsh -File scripts/integration.ps1` = 5 passed(実 FastAPI 起動)。`scripts/check.ps1` は不変
+  (client 26 / server 59)。前提: uv が PATH。
+- commits: (マージコミット参照)

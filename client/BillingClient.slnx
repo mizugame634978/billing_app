@@ -2,4 +2,5 @@
   <Project Path="BillingClient/BillingClient.csproj" />
   <Project Path="BillingClient.Core/BillingClient.Core.csproj" />
   <Project Path="BillingClient.Tests/BillingClient.Tests.csproj" />
+  <Project Path="BillingClient.IntegrationTests/BillingClient.IntegrationTests.csproj" />
 </Solution>
