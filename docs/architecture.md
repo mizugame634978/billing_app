@@ -30,7 +30,8 @@
 | `BillingClient.Core` | ViewModel・APIクライアント・ロジック | Prism.Core 8.1.97(UI非依存) |
 | `BillingClient`(予定) | WPF View / Shell / region / DI | Prism.DryIoc 8.1.97(8系の WPF ホスト), Core |
 | `BillingClient.Tests` | ViewModel ユニットテスト | xUnit, NSubstitute, Core |
-| `BillingClient.UiTests`(将来) | バインディング健全性(Show()) | check 対象外(デスクトップ依存) |
+| UI スモーク(`scripts/ui-smoke.ps1`) | 起動健全性: 実起動→Shell を PNG 化→region/VM を assert | check 対象外(デスクトップ依存)。#0006 |
+| `BillingClient.UiTests`(将来) | バインディング健全性の網羅テスト | check 対象外(デスクトップ依存) |
 
 Prism を使う理由・region/navigation の利点は `docs/library-choices.md`。
 

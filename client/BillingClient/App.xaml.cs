@@ -28,6 +28,11 @@ public partial class App : PrismApplication
     {
         var regionManager = Container.Resolve<IRegionManager>();
         regionManager.RegisterViewWithRegion("ContentRegion", typeof(NewLineItemView));
+
+        // 自走 UI スモーク(別レーン)。BILLING_UI_SMOKE があるときだけ、描画後に PNG を焼いて自動終了する。
+        // base.OnInitialized() で Shell が Show() されるより前に ContentRendered を購読しておく。
+        UiSmoke.MaybeArm(this, regionManager);
+
         base.OnInitialized();
     }
 

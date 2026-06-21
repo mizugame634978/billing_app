@@ -18,9 +18,10 @@
 
         <Button Content="追加" Command="{Binding AddCommand}" Width="80" HorizontalAlignment="Left" />
 
+        <!-- Run.Text は既定 TwoWay。Amount は読み取り専用なので明示的に OneWay にする -->
         <TextBlock Margin="0,8,0,0">
             <Run Text="金額(税抜): " />
-            <Run Text="{Binding Amount}" />
+            <Run Text="{Binding Amount, Mode=OneWay}" />
         </TextBlock>
     </StackPanel>
 </UserControl>
