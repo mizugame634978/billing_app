@@ -75,6 +75,7 @@ cd server; uv run fastapi dev app/main.py     # 開発サーバ(http://127.0.0.1
 cd client; dotnet test BillingClient.Tests    # WPF の ViewModel テスト
 cd client; dotnet build                        # クライアント全体のビルド
 pwsh -File scripts/ui-smoke.ps1               # UI スモーク(WPF 起動+操作を PNG で自走確認。別レーン/check 非対象。skill `ui-smoke`)
+pwsh -File scripts/integration.ps1            # 結合スモーク(クライアント↔実 FastAPI を実HTTPで検証。別レーン/要 uv)
 ```
 
 自走ハーネス(統一チェック・Stop hook・権限)の設計は `docs/autonomy-harness.md`。

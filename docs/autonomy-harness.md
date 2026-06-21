@@ -35,6 +35,16 @@
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
 - スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
 
+### 結合スモークレーン(別レーン: `scripts/integration.ps1`)— #0021
+クライアントの `HttpBillingApi` ↔ 実 FastAPI の end-to-end を裏取りするレーン。check には入れない
+(uv/プロセス起動/ポート依存で決定性が落ちるため)。
+- 仕組み: `BillingClient.IntegrationTests` が FastAPI を一時ポート・一時 DB(`BILLING_DB`)で起動 →
+  `/health` 待ち → `HttpBillingApi` をその URL に向けて主要フロー(税率・請求書作成/取得・入金・一覧・
+  印刷 HTML)を実 HTTP で検証 → 停止。
+- 確認方法: `pwsh -File scripts/integration.ps1`(exit 0)。前提: `uv` が PATH にあること。
+- 効果: TestClient(プロセス内)では通らない C#↔Python の HTTP 契約(snake_case・ステータス等)を
+  実機で固定。#0010 の snake_case 未検証のような穴を塞ぐ。
+
 ### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006 / #0007 / #0008
 WPF の起動＋操作の健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
 - 仕組み: 環境変数 `BILLING_UI_SMOKE`(成果物ディレクトリ)を付けて WPF を実起動 → 実際の Prism
