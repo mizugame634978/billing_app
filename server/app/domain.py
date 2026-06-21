@@ -5,8 +5,13 @@ FastAPI / DB / HTTP に依存しない純粋関数だけを置く(import もし�
 これがハーネス(自走)の土台 — ロジックがテスト可能な層にあるほど Claude が自走できる。
 """
 
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_DOWN
+
+# 適格請求書発行事業者の登録番号: 半角 'T' + ASCII 数字13桁。
+# [0-9] は ASCII のみなので全角数字(str.isdigit() が True を返す)を弾ける。
+_REGISTRATION_NUMBER = re.compile(r"^T[0-9]{13}$")
 
 # 日本の消費税率
 TAX_STANDARD = Decimal("0.10")  # 標準税率 10%
@@ -48,6 +53,57 @@ class InvoiceTotals:
 def _truncate_yen(value: Decimal) -> int:
     """円未満を切り捨てて整数の円にする。"""
     return int(value.to_integral_value(rounding=ROUND_DOWN))
+
+
+@dataclass(frozen=True)
+class TaxBreakdownItem:
+    """税率ごとの課税対象額と消費税額の内訳。"""
+
+    tax_rate: Decimal
+    taxable: int
+    tax: int
+
+
+def tax_breakdown(items: list[LineItem]) -> list[TaxBreakdownItem]:
+    """税率別の課税対象額・消費税額の内訳を返す。
+
+    端数処理は calculate_totals と同じルール(税率ごとに1回・円未満切り捨て)。
+    """
+    result: list[TaxBreakdownItem] = []
+    for rate in (TAX_STANDARD, TAX_REDUCED):
+        taxable = sum(item.amount for item in items if item.tax_rate == rate)
+        if taxable > 0:
+            tax = _truncate_yen(Decimal(taxable) * rate)
+            result.append(TaxBreakdownItem(tax_rate=rate, taxable=taxable, tax=tax))
+    return result
+
+
+@dataclass(frozen=True)
+class Issuer:
+    """自社情報(発行者)。適格請求書に記載する。"""
+
+    name: str
+    address: str
+    registration_number: str  # T + 13桁の数字
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.name.strip():
+            raise ValueError("発行者名は必須")
+        if not self.address or not self.address.strip():
+            raise ValueError("住所は必須")
+        if not _is_valid_registration_number(self.registration_number):
+            raise ValueError(
+                "登録番号は 'T' で始まる13桁の数字である必要があります"
+            )
+
+
+def _is_valid_registration_number(value: str) -> bool:
+    """適格請求書発行事業者の登録番号の形式検証: 半角 T + ASCII 数字13桁。
+
+    str.isdigit() は全角数字('１'等)も True にするため、ここでは正規表現で
+    ASCII の 0-9 のみを許可する(全角を弾く)。
+    """
+    return bool(_REGISTRATION_NUMBER.match(value))
 
 
 def calculate_totals(items: list[LineItem]) -> InvoiceTotals:

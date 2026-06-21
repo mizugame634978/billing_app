@@ -27,6 +27,12 @@ CREATE TABLE IF NOT EXISTS invoice_lines (
     unit_price  INTEGER NOT NULL,
     tax_rate    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS issuer (
+    id                  INTEGER PRIMARY KEY CHECK (id = 1),
+    name                TEXT NOT NULL,
+    address             TEXT NOT NULL,
+    registration_number TEXT NOT NULL
+);
 """
 
 

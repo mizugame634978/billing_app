@@ -1,6 +1,6 @@
 # #0011 自社情報 + 適格請求書(インボイス)対応
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -27,6 +27,14 @@
 - (UI への内訳・登録番号の表示は #0010 / #0013 側で扱う)
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - 実装はユーザが先行(発行者 `Issuer`、税率別内訳 `tax_breakdown`、`/issuer` API、請求書
+    レスポンスへ `tax_breakdown` 追加、issuer テーブルを id=1 シングルトンで保存)。
+  - レビューで登録番号バリデーションのバグを検出・修正: `str.isdigit()` が全角数字も True に
+    するため `T１２３…`(全角13桁)が通っていた → 正規表現 `^T[0-9]{13}$` に変更し全角を拒否。
+    回帰テスト `test_registration_number_rejects_fullwidth_digits` を追加。
+  - 内訳と合計のズレ防止テスト `test_tax_breakdown_sum_matches_totals` を追加。
+  - docs/data-model.md に Issuer エンティティ・不変条件・`/issuer`・`tax_breakdown` を反映。
+- 検証: `cd server; uv run pytest -q` = 31 passed。`pwsh -File scripts/check.ps1` 緑。
+- commits: (マージコミット参照)
