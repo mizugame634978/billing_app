@@ -11,7 +11,7 @@ public sealed class InvoiceLineEntry : BindableBase
     private string _description = string.Empty;
     private int _quantity;
     private int _unitPrice;
-    private double _taxRate = 0.10;
+    private double _taxRate;  // 既定は VM が DefaultTaxRate(サーバ /tax-rates 由来)で設定する
 
     public string Description
     {
@@ -59,10 +59,41 @@ public sealed class InvoiceCreateViewModel : ViewModelBase
             .ObservesProperty(() => HasSelectedCustomer)
             .ObservesProperty(() => LineCount)
             .ObservesProperty(() => IsCreating);
-        LoadCommand = new DelegateCommand(async () => await LoadCustomersAsync());
+        // 読込: 取引先 + 税率設定の両方を取得する。
+        LoadCommand = new DelegateCommand(async () =>
+        {
+            await LoadCustomersAsync();
+            await LoadTaxRatesAsync();
+        });
 
         PreviewSubtotal = 0;
     }
+
+    // 税率は /tax-rates 由来。サーバ未読込時のオフライン暫定値(読込で上書きされる)。
+    private List<double> _availableTaxRates = [0.10, 0.08];
+    private double _defaultTaxRate = 0.10;
+
+    public List<double> AvailableTaxRates
+    {
+        get => _availableTaxRates;
+        private set => SetProperty(ref _availableTaxRates, value);
+    }
+
+    public double DefaultTaxRate
+    {
+        get => _defaultTaxRate;
+        private set => SetProperty(ref _defaultTaxRate, value);
+    }
+
+    public Task LoadTaxRatesAsync() =>
+        RunGuardedAsync(
+            async () =>
+            {
+                var dto = await _api.GetTaxRatesAsync();
+                AvailableTaxRates = dto.Rates;
+                DefaultTaxRate = dto.Default;
+            },
+            "税率の取得に失敗しました");
 
     public List<CustomerDto> Customers
     {
@@ -130,7 +161,8 @@ public sealed class InvoiceCreateViewModel : ViewModelBase
 
     private void OnAddLine()
     {
-        var line = new InvoiceLineEntry();
+        // 新しい行の税率は設定の既定値(/tax-rates 由来)。直書きしない。
+        var line = new InvoiceLineEntry { TaxRate = DefaultTaxRate };
         // 追加した行だけを1回購読する(全行を再購読すると多重登録になりリークするため)。
         line.PropertyChanged += (_, _) => RecalculatePreview();
         Lines.Add(line);

@@ -37,11 +37,16 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBox Grid.Column="0" Text="{Binding Description}" Margin="2" />
                                     <TextBox Grid.Column="1" Text="{Binding Quantity}" Margin="2" />
                                     <TextBox Grid.Column="2" Text="{Binding UnitPrice}" Margin="2" />
-                                    <Button Grid.Column="3" Content="削除" Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Margin="2" />
+                                    <!-- 税率の選択肢は VM の AvailableTaxRates(/tax-rates 由来)。直書きしない -->
+                                    <ComboBox Grid.Column="3" Width="64" Margin="2"
+                                              ItemsSource="{Binding DataContext.AvailableTaxRates, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              SelectedItem="{Binding TaxRate}" />
+                                    <Button Grid.Column="4" Content="削除" Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Margin="2" />
                                 </Grid>
                             </StackPanel>
                         </Border>

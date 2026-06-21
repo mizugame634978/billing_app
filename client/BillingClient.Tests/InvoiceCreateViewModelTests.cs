@@ -123,6 +123,23 @@ public class InvoiceCreateViewModelTests
     }
 
     [Fact]
+    public async Task TaxRates_default_comes_from_api_not_hardcoded()
+    {
+        // サーバ既定を 0.08 に。新規行が 0.10 直書きでなく API の既定を採ることを確認。
+        _api.GetTaxRatesAsync().Returns(Task.FromResult(
+            new TaxRatesDto { Rates = [0.08, 0.10], Default = 0.08 }));
+
+        var vm = new InvoiceCreateViewModel(_api);
+        await vm.LoadTaxRatesAsync();
+        Assert.Equal(0.08, vm.DefaultTaxRate);
+        Assert.Equal(new List<double> { 0.08, 0.10 }, vm.AvailableTaxRates);
+
+        vm.SelectedCustomer = new CustomerDto { Id = 1, Name = "x" };
+        vm.AddLineCommand.Execute();
+        Assert.Equal(0.08, vm.Lines[0].TaxRate);
+    }
+
+    [Fact]
     public async Task LoadCustomers_failure_sets_error()
     {
         _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(

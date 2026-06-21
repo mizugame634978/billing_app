@@ -16,6 +16,10 @@ public sealed class HttpBillingApi(HttpClient http) : IBillingApi
         await http.GetFromJsonAsync<InvoiceDto>($"/invoices/{id}", BillingJson.Options)
             ?? throw new InvalidOperationException("Empty response");
 
+    public async Task<TaxRatesDto> GetTaxRatesAsync() =>
+        await http.GetFromJsonAsync<TaxRatesDto>("/tax-rates", BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+
     public async Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request)
     {
         var res = await http.PostAsJsonAsync("/invoices", request, BillingJson.Options);

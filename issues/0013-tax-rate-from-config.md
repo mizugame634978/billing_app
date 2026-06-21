@@ -1,6 +1,6 @@
 # #0013 税率を直書きから設定値に切り出す(税制改定に備える)
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -29,6 +29,18 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - `app/config.py`(税率の単一ソース: `STANDARD_RATE`/`REDUCED_RATE`/`available_tax_rates()`/
+    `default_tax_rate()`)。ドメインは検証・合計・内訳・既定を **呼び出し時に config 参照**(直書き排除。
+    `TAX_STANDARD`/`TAX_REDUCED` は後方互換の別名で実体は config)。
+  - API: `GET /tax-rates`(rates + default)。`LineItemIn.tax_rate` 既定を `default_factory` で config から。
+  - クライアント: `IBillingApi.GetTaxRatesAsync` + `TaxRatesDto`。`InvoiceCreateViewModel` が税率を
+    取得し、新規明細の既定・選択肢に反映(`InvoiceLineEntry` の直書き 0.10 を撤去)。明細行に税率
+    ComboBox を追加。
+- 検証:
+  - server `test_tax_rates.py`(4: config 差し替えで既定/許容集合が変わる・新税率受理・endpoint)。
+    既存の合計/内訳テストは緑のまま(挙動不変)。`uv run pytest -q` = 59 passed。
+  - client: 税率既定が API 由来(直書きでない)ことをテスト。`scripts/check.ps1` 緑(client 18)。
+  - `-Scenario invoice-create` の PNG をエージェントが目視(明細行に税率選択 ComboBox 表示)。
+- commits: (マージコミット参照)

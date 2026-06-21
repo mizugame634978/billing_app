@@ -8,4 +8,5 @@ public interface IBillingApi
     Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request);
     Task<List<InvoiceDto>> ListInvoicesAsync();
     Task<InvoiceDto> GetInvoiceAsync(int id);
+    Task<TaxRatesDto> GetTaxRatesAsync();
 }
