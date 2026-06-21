@@ -1,0 +1,36 @@
+{
+  "outputStyle": "default",
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest*)",
+      "Bash(uv sync*)",
+      "Bash(uv run fastapi*)",
+      "Bash(dotnet test*)",
+      "Bash(dotnet build*)",
+      "Bash(dotnet add*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git switch*)",
+      "Bash(git branch*)",
+      "Bash(git merge*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "powershell",
+            "command": "pwsh -NoProfile -File scripts/stop-check.ps1",
+            "timeout": 180,
+            "statusMessage": "自動チェック実行中..."
+          }
+        ]
+      }
+    ]
+  }
+}
