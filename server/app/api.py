@@ -7,7 +7,7 @@ route 定義順の罠に注意: FastAPI は登録順にマッチするため、�
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,7 @@ from app.domain import (
     Issuer,
     LineItem,
     Payment,
+    monthly_report,
     summarize_payments,
     tax_breakdown,
     validate_new_payment,
@@ -93,6 +94,14 @@ class IssuerOut(BaseModel):
 class PaymentIn(BaseModel):
     amount: int
     paid_at: str
+
+
+class MonthlyRowOut(BaseModel):
+    month: str
+    subtotal: int
+    tax: int
+    total: int
+    tax_breakdown: list[TaxBreakdownItemOut]
 
 
 class InvoiceOut(BaseModel):
@@ -262,6 +271,30 @@ def add_payment(
 
     repository.create_payment(db, payment)
     return _invoice_out(invoice, existing + [payment])
+
+
+# --- レポート -------------------------------------------------------------
+
+@router.get("/reports/monthly", response_model=list[MonthlyRowOut])
+def report_monthly(
+    from_: str = Query(alias="from"),
+    to: str = Query(alias="to"),
+    db: str = Depends(get_db_path),
+) -> list[MonthlyRowOut]:
+    rows = monthly_report(repository.list_invoices(db), from_, to)
+    return [
+        MonthlyRowOut(
+            month=r.month,
+            subtotal=r.subtotal,
+            tax=r.tax,
+            total=r.total,
+            tax_breakdown=[
+                TaxBreakdownItemOut(tax_rate=float(b.tax_rate), taxable=b.taxable, tax=b.tax)
+                for b in r.breakdown
+            ],
+        )
+        for r in rows
+    ]
 
 
 # --- 変換ヘルパ -----------------------------------------------------------
