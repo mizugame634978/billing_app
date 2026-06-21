@@ -1,0 +1,57 @@
+# 自走ハーネスとループ
+
+> このプロジェクトの主目的(ハーネスの可搬性検証＋スケール設計)を支える「足場」と「反復の駆動」。
+> inventory_poc のハーネスを引き継ぎ、スタックに依存する部分(check の中身)だけ差し替えた。
+
+## 1. 用語
+- **ハーネス**: エージェントが人手なしで「行動→結果観測→自己修正」できる足場。
+  ツール・**オラクル(テスト)**・知識の永続化・権限・ガードレール。
+- **ループ**:
+  - 内側: 編集→テスト→直す(1ターン内)
+  - 外側: issue を1つ片付け→検証→マージ→次(ターン/セッション跨ぎ)
+  - トリガ: Stop hook / `/loop` / cron で自動起動
+
+## 2. このリポジトリのハーネス構成
+| 要素 | 実体 |
+|---|---|
+| ツール | Claude Code(編集/シェル/git) |
+| オラクル | `scripts/check.ps1`(server pytest + client `BillingClient.Tests` を1発) |
+| 自動トリガ | Stop hook(`scripts/stop-check.ps1`)= ターン終了時に check |
+| 知識の永続化 | `CLAUDE.md` / `docs/` / `issues/` / memory |
+| 権限 | `.claude/settings.json` の allow リスト(承認待ちを削減) |
+| ガードレール | issue ブランチ・テストゲート・git revert・不可逆操作は手動 |
+
+## 3. 閉じた品質ループ(Stop hook)
+1. 私(Claude)が作業を終え、停止しようとする。
+2. Stop hook が `scripts/stop-check.ps1` を実行 → `check.ps1`(高速テスト)を回す。
+3. 赤なら exit 2 で停止をブロックし、失敗内容を私に返す → 私が直す。
+4. 緑なら exit 0 → 停止が許可される。
+- 無限ループ防止: 入力 JSON の `stop_hook_active` が true のときは即 exit 0。
+
+## 4. 統一チェックの方針
+- **含む**: server `uv run pytest`、client `dotnet test BillingClient.Tests`(ViewModel)。
+  どちらもヘッドレス・決定的・高速。
+- **含めない**: WPF の UI テスト(Window の `Show()` がデスクトップ依存。無人ループだと不安定)。
+  重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
+- スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
+
+## 4.5 受け入れテスト必須ルール
+外側ループで issue に着手する前に、**その issue に「## テスト内容(完了条件)」見出しと具体的な
+テスト名があるか**を確認する。無ければ**実装に着手せず**、その issue に
+`blocked: 受け入れテスト未定義` を追記して次の候補へ進む。
+
+狙い: 「曖昧な issue で止まる」を agent の判断依存(=保証が弱い)から、**チェック可能な構造的ルール**へ
+格上げする(inventory_poc のループ実験 #0023→#0026 の知見)。仕様が固まっていない作業を無断で
+実装する「暴走」を機械的に防ぐ。チェックは見出し行ベース(`^##+ .*テスト内容`)で頑健にする。
+
+## 5. 効かせる前提(重要)
+- 設定は `billing_app/.claude/settings.json` にある。**`billing_app` から claude を起動したときだけ有効**
+  (設定は launch root から読まれる)。親 `repos` から起動すると無効。詳細は
+  `docs/claude-code-settings-scope.md`。
+- 初回は `.claude/settings.example.json` を `.claude/settings.json` にコピーして有効化する(README 参照)。
+  Stop hook は「自分でターン終了時に check を走らせる」装置なので、有効化は人間の明示操作にしている。
+
+## 6. まだ入れていない / 今後
+- 外側ループの自動駆動(`/loop` で open issue を連続処理)は、Stop hook の内側ループが安定してから。
+- cron(定時リモート実行)は「夜間に1イシュー進める」等が欲しくなったら検討。
+- 不可逆・外向き操作(リモート push、データ削除、外部公開)は引き続き人間のゲートを残す。

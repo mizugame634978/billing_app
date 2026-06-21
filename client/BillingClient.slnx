@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BillingClient.Core/BillingClient.Core.csproj" />
+  <Project Path="BillingClient.Tests/BillingClient.Tests.csproj" />
+</Solution>
