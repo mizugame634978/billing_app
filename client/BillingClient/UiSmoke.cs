@@ -48,6 +48,7 @@ internal static class UiSmoke
         new Scenario("invoice-create-error", RunInvoiceCreateErrorScenario),
         new Scenario("invoice-list", RunInvoiceListScenario),
         new Scenario("payment", RunPaymentScenario),
+        new Scenario("monthly-report", RunMonthlyReportScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -367,6 +368,39 @@ internal static class UiSmoke
         Pump();
         if (!registerButton.IsEnabled)
             throw new InvalidOperationException("入金額入力後も登録ボタンが無効");
+    }
+
+    // --- シナリオ: 月次集計ダッシュボード(#0019) --------------------------
+
+    private static void RunMonthlyReportScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "MonthlyReportView");
+        Pump();
+
+        var view = ResolveView<MonthlyReportView, MonthlyReportViewModel>(regionManager, "ContentRegion");
+        var fromBox = Named<TextBox>(view, "FromBox");
+        var toBox = Named<TextBox>(view, "ToBox");
+        var loadButton = Named<Button>(view, "LoadButton");
+        var reportList = Named<ListView>(view, "ReportList");
+        var vm = (MonthlyReportViewModel)view.DataContext;
+        Pump();
+
+        // 既定期間が入っていて集計ボタンが有効。
+        if (string.IsNullOrWhiteSpace(fromBox.Text) || string.IsNullOrWhiteSpace(toBox.Text))
+            throw new InvalidOperationException("既定期間が入力されていない");
+        if (!loadButton.IsEnabled)
+            throw new InvalidOperationException("期間入力済みなのに集計ボタンが無効");
+
+        // 月別データを注入(サーバ非依存。取得結線は単体テストで担保)。
+        vm.SetRowsForTesting(
+        [
+            new MonthlyRowDto { Month = "2026-05", Subtotal = 1000, Tax = 100, Total = 1100 },
+            new MonthlyRowDto { Month = "2026-06", Subtotal = 3000, Tax = 280, Total = 3280 },
+        ]);
+        Pump();
+
+        if (reportList.Items.Count != 2)
+            throw new InvalidOperationException($"月別行数 期待 2 だが {reportList.Items.Count}");
     }
 
     /// <summary>スモーク用の未収サンプル請求書(税込3300・残高3300)。</summary>
