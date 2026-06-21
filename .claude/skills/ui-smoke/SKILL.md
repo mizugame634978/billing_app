@@ -16,16 +16,22 @@ Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)
 1. スモークを走らせる(ビルド→実起動→操作→自動終了):
 
    ```
-   pwsh -File scripts/ui-smoke.ps1
+   pwsh -File scripts/ui-smoke.ps1                          # 登録済み全シナリオ
+   pwsh -File scripts/ui-smoke.ps1 -Scenario new-line-item  # 1シナリオだけ(触った画面のデグレ確認)
    ```
 
-2. 機械判定: **exit 0** なら起動＋シナリオ assert が全て通っている。非0 は失敗。
-   - 標準出力の `UI-SMOKE: ...` 行に、検証した結線(region/view/vm)とシナリオ結果
-     (`amount=... (shown '...')`)が出る。`UI-SMOKE: FAILED ...` があれば原因が書いてある。
+   **運用の原則(ユーザ指定)**: 画面をいじったら、その画面のシナリオだけを `-Scenario` で回して
+   「意図した変更があるか / デグレが無いか」を確認する(全実行は重いので避ける)。広い変更や
+   マージ前の最終確認では引数なしで全シナリオを回す。
 
-3. 目視判定(必ずやる): 生成された 2 枚の PNG を Read して見る。
-   - `artifacts/shell-before.png` … 操作前(空フォーム、『追加』無効、金額0)
-   - `artifacts/shell-after.png` … 操作後(入力済み、『追加』有効、金額が計算値)
+2. 機械判定: **exit 0** なら起動＋シナリオ assert が全て通っている。非0 は失敗。
+   - 標準出力の `UI-SMOKE: scenario '<name>' OK` と `UI-SMOKE: OK ... N scenario(s)` を確認する。
+     `UI-SMOKE: FAILED ...` があれば原因(どの assert で落ちたか)が書いてある。
+   - 不明なシナリオ名を渡すと失敗し、既知の名前一覧が出る。
+
+3. 目視判定(必ずやる): シナリオごとに 2 枚の PNG が `artifacts/` に出る。Read して見る。
+   - `artifacts/<scenario>-before.png` … 操作前(例: 空フォーム、『追加』無効、金額0)
+   - `artifacts/<scenario>-after.png` … 操作後(例: 入力済み、『追加』有効、金額が計算値)
 
    Read ツールで両方を開き、期待どおりの画面遷移になっているか自分の目で確認すること
    (assert は構造を、PNG は見た目を裏取りする。両輪で確認する)。
@@ -43,15 +49,24 @@ Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)
 
 - スモーク本体: `client/BillingClient/UiSmoke.cs`
   - 起動: `App.OnInitialized`(`docs` どおり base 前に `UiSmoke.MaybeArm` を呼ぶ)。
-  - 環境変数 `BILLING_UI_SMOKE` に after の PNG パスを渡すと起動(before は `-before` 派生)。
-  - 無ければ通常起動(本番動作には一切影響しない)。
-- スクリプト: `scripts/ui-smoke.ps1`(別レーン。`check.ps1` には混ぜない)。
-- 操作対象は XAML の `x:Name`(`DescriptionBox`/`QuantityBox`/`UnitPriceBox`/`AddButton`/`AmountRun`)で
-  `FindName` 参照している。新しい画面/操作を足すときは:
-  1. View に `x:Name` を付ける。
-  2. `UiSmoke.RunScenario` に「入力→操作→assert」を追記(値は先頭の `Scenario*` 定数)。
-  3. `pwsh -File scripts/ui-smoke.ps1` で exit 0 と PNG を確認。
-  - 画面が増えて1メソッドが膨らんだら、シナリオを分割する(別 issue で検討)。
+  - `BILLING_UI_SMOKE`(成果物ディレクトリ)を渡すと起動。`BILLING_UI_SMOKE_SCENARIO` に
+    名前を渡すとその1シナリオだけ実行(未指定なら全部)。無ければ通常起動(本番に一切影響なし)。
+  - シナリオは `AllScenarios` レジストリ(名前→操作)で一元管理。
+- スクリプト: `scripts/ui-smoke.ps1`(別レーン。`check.ps1` には混ぜない)。`-Scenario <name>` 対応。
+- 操作対象は XAML の `x:Name` を `FindName` で参照している。
+
+### 新しい画面を足したときの手順(必須運用)
+
+画面を1つ追加したら、**必ず** ui-smoke にシナリオを1件足す:
+1. 追加した View の操作対象コントロールに `x:Name` を付ける。
+2. `UiSmoke.cs` に `private static void Run<画面名>Scenario(Window, IRegionManager)` を書き、
+   `AllScenarios` に `new Scenario("<kebab名>", Run<画面名>Scenario)` を1行足す。
+   - 検証は「入力→操作(automation で実クリック等)→VM と表示の両方を assert」。
+   - region/VM 結線は `ResolveView<TView, TViewModel>(rm, "<RegionName>")` で確認できる。
+3. `pwsh -File scripts/ui-smoke.ps1 -Scenario <kebab名>` で exit 0 と before/after PNG を確認(目視も)。
+   - これが「いじった画面だけ実行してデグレ確認」のやり方。
+- 画面が複数 region/ナビゲーションになったら、シナリオ側で対象画面へ遷移させてから操作する
+  (まだ1画面なので未実装。必要になったら別 issue)。
 
 ## 注意
 
