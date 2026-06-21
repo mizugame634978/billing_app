@@ -1,6 +1,6 @@
 # #0010 請求書の一覧・詳細閲覧 画面
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -25,6 +25,18 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - `InvoiceListViewModel`(一覧 + 選択 → 詳細ロード、取引先名を解決)/ `InvoiceDetailViewModel`
+    (詳細表示)を Core に追加。`IBillingApi` に `ListInvoicesAsync` / `GetInvoiceAsync` を追加。
+  - WPF: `InvoiceListView`(ListView + master-detail)に `InvoiceDetailView` を ContentControl で
+    埋め込み。Shell に「請求書一覧」ナビボタン追加。
+  - **#0009 の HTTP マッピング修正**: `HttpBillingApi` を `BillingJson.Options`(snake_case)に統一。
+    既定の Web オプションでは `customer_id` 等が C# プロパティと一致せず実サーバで壊れていた
+    (NSubstitute テスト/スモークでは未検出)。
+  - **JSON 契約テスト**(`JsonContractTests`)を追加: 実サーバ無しで snake_case の往復(請求書の
+    デシリアライズ / 作成リクエストのシリアライズ)を固定。
+  - ui-smoke に `invoice-list` シナリオ追加(一覧表示→選択→詳細 View の描画を assert)。
+- 検証: `scripts/check.ps1` 緑(VM 14 passed)。`scripts/ui-smoke.ps1 -Scenario invoice-list`
+  exit 0、before/after PNG をエージェントが目視確認(master-detail 表示)。
+- commits: (マージコミット参照)

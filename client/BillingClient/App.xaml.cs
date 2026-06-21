@@ -26,6 +26,7 @@ public partial class App : PrismApplication
         containerRegistry.RegisterSingleton<IBillingApi, HttpBillingApi>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();
         containerRegistry.RegisterForNavigation<InvoiceCreateView>();
+        containerRegistry.RegisterForNavigation<InvoiceListView>();
     }
 
     // 起動後、ContentRegion に View を流し込む(最小なので固定表示。複数画面ナビは別 issue)。
@@ -48,5 +49,6 @@ public partial class App : PrismApplication
         base.ConfigureViewModelLocator();
         ViewModelLocationProvider.Register<NewLineItemView, NewLineItemViewModel>();
         ViewModelLocationProvider.Register<InvoiceCreateView, InvoiceCreateViewModel>();
+        ViewModelLocationProvider.Register<InvoiceListView, InvoiceListViewModel>();
     }
 }

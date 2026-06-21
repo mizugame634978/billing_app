@@ -1,0 +1,28 @@
+namespace BillingClient.Core.Models;
+
+/// <summary>請求書(取得・一覧)レスポンス。サーバの InvoiceOut に対応。</summary>
+public class InvoiceDto
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public string IssueDate { get; set; } = string.Empty;
+    public List<InvoiceLineDetail> Lines { get; set; } = [];
+    public InvoiceTotalsDto Totals { get; set; } = new();
+    public List<TaxBreakdownDto> TaxBreakdown { get; set; } = [];
+}
+
+public class InvoiceLineDetail
+{
+    public string Description { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public int UnitPrice { get; set; }
+    public double TaxRate { get; set; }
+    public int Amount { get; set; }
+}
+
+public class TaxBreakdownDto
+{
+    public double TaxRate { get; set; }
+    public int Taxable { get; set; }
+    public int Tax { get; set; }
+}

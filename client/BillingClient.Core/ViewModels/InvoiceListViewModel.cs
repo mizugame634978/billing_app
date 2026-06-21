@@ -1,0 +1,96 @@
+using System.Collections.ObjectModel;
+using Prism.Commands;
+using Prism.Mvvm;
+using BillingClient.Core.Models;
+using BillingClient.Core.Services;
+
+namespace BillingClient.Core.ViewModels;
+
+/// <summary>
+/// 請求書の一覧 + 選択された1件の詳細(master-detail)。一覧は取引先名を解決して要約表示し、
+/// 行を選ぶと詳細をサーバから取得する。ロジックは UI 非依存で、IBillingApi をモックしてテストする。
+/// </summary>
+public sealed class InvoiceListViewModel : BindableBase
+{
+    private readonly IBillingApi _api;
+    private Dictionary<int, string> _customerNames = new();
+
+    public InvoiceListViewModel(IBillingApi api)
+    {
+        _api = api;
+        Summaries = [];
+        LoadCommand = new DelegateCommand(async () => await LoadAsync());
+    }
+
+    public ObservableCollection<InvoiceSummary> Summaries { get; }
+
+    private InvoiceSummary? _selectedSummary;
+    public InvoiceSummary? SelectedSummary
+    {
+        get => _selectedSummary;
+        set
+        {
+            // 行を選んだら詳細をロード(fire-and-forget。失敗時は SelectedDetail を据え置き)。
+            if (SetProperty(ref _selectedSummary, value) && value is not null)
+                _ = LoadDetailAsync(value.Id);
+        }
+    }
+
+    private InvoiceDetailViewModel? _selectedDetail;
+    public InvoiceDetailViewModel? SelectedDetail
+    {
+        get => _selectedDetail;
+        private set => SetProperty(ref _selectedDetail, value);
+    }
+
+    public DelegateCommand LoadCommand { get; }
+
+    public async Task LoadAsync()
+    {
+        try
+        {
+            var customers = await _api.GetCustomersAsync();
+            _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
+            var invoices = await _api.ListInvoicesAsync();
+            Summaries.Clear();
+            foreach (var inv in invoices)
+                Summaries.Add(ToSummary(inv));
+        }
+        catch
+        {
+            // 通信失敗時は一覧を空のままにする(エラー表示は別 issue)。
+        }
+    }
+
+    public async Task LoadDetailAsync(int id)
+    {
+        try
+        {
+            var dto = await _api.GetInvoiceAsync(id);
+            SelectedDetail = new InvoiceDetailViewModel(dto, NameFor(dto.CustomerId));
+        }
+        catch
+        {
+        }
+    }
+
+    private InvoiceSummary ToSummary(InvoiceDto inv) => new()
+    {
+        Id = inv.Id,
+        CustomerName = NameFor(inv.CustomerId),
+        IssueDate = inv.IssueDate,
+        Total = inv.Totals.Total,
+    };
+
+    private string NameFor(int customerId) =>
+        _customerNames.TryGetValue(customerId, out var name) ? name : $"#{customerId}";
+
+    // --- UI スモーク用シーム(サーバ非依存の desktop レーンで View を描画するため) ---
+    public void SetSummariesForTesting(IEnumerable<InvoiceSummary> summaries)
+    {
+        Summaries.Clear();
+        foreach (var s in summaries) Summaries.Add(s);
+    }
+
+    public void SetDetailForTesting(InvoiceDetailViewModel detail) => SelectedDetail = detail;
+}
