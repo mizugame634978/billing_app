@@ -35,16 +35,20 @@
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
 - スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
 
-### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006
-WPF の起動健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
-- 仕組み: 環境変数 `BILLING_UI_SMOKE`(出力 PNG パス)を付けて WPF を実起動 → 実際の Prism 起動パス
-  (App → CreateShell → region 流し込み → Shell 表示)を通す → 描画完了で Shell を
-  `RenderTargetBitmap` で PNG に焼き、region/VM の結線を assert して `exit 0` で自動終了する。
+### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006 / #0007
+WPF の起動＋操作の健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
+- 仕組み: 環境変数 `BILLING_UI_SMOKE`(after の出力 PNG パス)を付けて WPF を実起動 → 実際の Prism
+  起動パス(App → CreateShell → region 流し込み → Shell 表示)を通す → 操作シナリオ(入力→『追加』を
+  UI Automation で実クリック)を流し込み、操作前後を `RenderTargetBitmap` で PNG に焼き、結線
+  (region/VM・コントロール↔VM・Command・CanExecute)を assert して `exit 0` で自動終了する。
   ハング防止のフォールバックタイマーで**必ず終わる**。
 - エージェントの確認方法: `pwsh -File scripts/ui-smoke.ps1` の exit code(機械判定)＋ 生成された
-  `artifacts/shell-smoke.png` を Read して目視確認(視覚判定)。
-- 効果の実証: 初回実行で `dotnet build` が通る XAML バインドの実行時バグ(`Run.Text` の既定 TwoWay が
-  読み取り専用 `Amount` に書けず例外)を捕捉。ビルドだけでは拾えない不具合を自走で検出できる。
+  `artifacts/shell-before.png` / `artifacts/shell-after.png` を Read して目視確認(視覚判定)。
+  手順は **プロジェクト専用 skill `ui-smoke`**(`.claude/skills/ui-smoke/`)に固めてある(毎回ゼロから
+  考えない)。
+- 効果の実証: ビルドが通る実行時バグを2件捕捉 —(#0006)`Run.Text` の既定 TwoWay が読み取り専用
+  `Amount` に書けず例外、(#0007)`Amount` が PropertyChanged を出さず操作後も表示が更新されない。
+  どちらも `dotnet build` / VM 単体テストでは拾えず、UI スモークで検出・修正した。
 
 ## 4.5 受け入れテスト必須ルール
 外側ループで issue に着手する前に、**その issue に「## テスト内容(完了条件)」見出しと具体的な

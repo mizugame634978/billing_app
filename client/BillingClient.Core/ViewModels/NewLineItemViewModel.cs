@@ -14,6 +14,7 @@ public sealed class NewLineItemViewModel : BindableBase
     private string _description = string.Empty;
     private int _quantity;
     private int _unitPrice;
+    private int _amount;
 
     public NewLineItemViewModel()
     {
@@ -42,7 +43,16 @@ public sealed class NewLineItemViewModel : BindableBase
     }
 
     /// <summary>確定された明細(税抜金額)。テスト・将来の集計のための公開状態。</summary>
-    public int Amount { get; private set; }
+    /// <remarks>
+    /// UI へ反映させるため、外部からは読み取り専用のまま <see cref="BindableBase.SetProperty"/> で
+    /// PropertyChanged を発火する。これが無いと OneWay バインドの表示が更新されない(#0007 で UI
+    /// スモークが検出)。
+    /// </remarks>
+    public int Amount
+    {
+        get => _amount;
+        private set => SetProperty(ref _amount, value);
+    }
 
     public DelegateCommand AddCommand { get; }
 
