@@ -1,4 +1,6 @@
+using System.Net.Http;
 using System.Windows;
+using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
 using BillingClient.Views;
 using Prism.DryIoc;
@@ -17,10 +19,13 @@ public partial class App : PrismApplication
     // Shell(メインウィンドウ)をコンテナから解決して起動する。
     protected override Window CreateShell() => Container.Resolve<Shell>();
 
-    // region navigation で使う View をコンテナに登録する(#0002 は1画面のみ)。
+    // region navigation で使う View をコンテナに登録する。
     protected override void RegisterTypes(IContainerRegistry containerRegistry)
     {
+        containerRegistry.RegisterSingleton<HttpClient>(() => new HttpClient { BaseAddress = new Uri("http://127.0.0.1:8000") });
+        containerRegistry.RegisterSingleton<IBillingApi, HttpBillingApi>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();
+        containerRegistry.RegisterForNavigation<InvoiceCreateView>();
     }
 
     // 起動後、ContentRegion に View を流し込む(最小なので固定表示。複数画面ナビは別 issue)。
@@ -42,5 +47,6 @@ public partial class App : PrismApplication
     {
         base.ConfigureViewModelLocator();
         ViewModelLocationProvider.Register<NewLineItemView, NewLineItemViewModel>();
+        ViewModelLocationProvider.Register<InvoiceCreateView, InvoiceCreateViewModel>();
     }
 }

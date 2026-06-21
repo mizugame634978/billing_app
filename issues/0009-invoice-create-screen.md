@@ -1,6 +1,6 @@
 # #0009 請求書を作る WPF 画面(取引先選択 → 明細入力 → 作成)
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -33,6 +33,21 @@
 - `pwsh -File scripts/check.ps1` が緑(VM テストを含む。ui-smoke は別レーン)。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - 実装はユーザ先行。`InvoiceCreateViewModel`(取引先選択・明細追加/削除・税抜プレビュー・作成)、
+    `IBillingApi`/`HttpBillingApi`、DTO、`InvoiceCreateView`、Shell にナビゲーションボタン、
+    ui-smoke `invoice-create` シナリオ。VM テスト7件追加(計10 passed)。
+  - レビューで XAML の `Converter={x:Null}` 誤用を2件検出・修正(実機の診断ログで裏取り):
+    - ComboBox の `IsEnabled` が `HasCreated` に誤バインドされ**起動時から無効**(取引先を選べず
+      デッドロック)。`ComboBox.Resources` の暗黙 Style は自分自身に効かずデッドコードだった →
+      バインドと Style を削除し常時有効に。
+    - ResultBorder の `Visibility` が bool→Visibility 変換失敗で**常時表示** →
+      `BooleanToVisibilityConverter` で作成後のみ表示に。
+  - スモークが `SelectedIndex` をコード直接セットして無効状態を見逃していたため、シナリオに
+    「ComboBox が有効」「未作成時に作成完了ボックス非表示」の assert を追加(再発防止)。
+  - VM のハンドラ多重登録(行追加/削除のたびに全行再購読)を、追加行のみ1回購読に修正。
+- 検証: `scripts/check.ps1` 緑(VM 10 passed)。`scripts/ui-smoke.ps1 -Scenario invoice-create`
+  exit 0、before/after PNG をエージェントが目視確認。
+- commits: (マージコミット参照)
+- 補足(未対応・任意): API 失敗時の握り潰し(`catch {}`)はエラー表示を別 issue で検討。

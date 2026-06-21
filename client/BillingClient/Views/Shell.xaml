@@ -5,6 +5,13 @@
         Title="billing_app" Height="320" Width="480">
     <!-- Shell は中身を知らない。region に登録された View が表示される(疎結合) -->
     <Grid>
-        <ContentControl prism:RegionManager.RegionName="ContentRegion" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8">
+            <Button x:Name="NavCreateButton" Content="請求書作成" Click="OnNavigateCreate" Width="100" Margin="0,0,8,0" />
+        </StackPanel>
+        <ContentControl Grid.Row="1" prism:RegionManager.RegionName="ContentRegion" />
     </Grid>
 </Window>
