@@ -14,7 +14,7 @@
 | Invoice(請求書) | id, customer_id, issue_date, lines[], totals(計算) | ✅ #0003(domain + sqlite) |
 | Customer(取引先) | id, name | ✅ #0003(domain + sqlite) |
 | Issuer(発行者/自社) | name, address, registration_number(T+13桁) | ✅ #0011(単一レコード id=1) |
-| Payment(入金) | id, invoice_id, amount, paid_at | ⏳ 将来 |
+| Payment(入金) | id, invoice_id, amount, paid_at | ✅ #0014(domain + sqlite) |
 
 ## 不変条件(テストで固定する)
 実装済(`server/tests/test_domain.py`):
@@ -34,15 +34,18 @@
 - 発行者名・住所は必須。
 - 税率別内訳(`tax_breakdown`)の消費税合計は `calculate_totals` の tax と一致する。
 
-計画(以降で追加):
-- 入金額の合計は請求額(税込)を超えない(過入金の扱いは別途定義)。
+実装済(#0014, `tests/test_payment_domain.py`):
+- 入金額は正(0・負は拒否)。
+- 入金合計は請求額(税込)を超えない(過入金は拒否)。
+- 入金状況は 入金0=unpaid / 残高>0=partial / 残高0=paid。
 
 ## API エンドポイント
 | メソッド | パス | 用途 | 状態 |
 |---|---|---|---|
 | GET | `/health` | 死活確認 | ✅ |
 | POST/GET/PUT/DELETE | `/customers`, `/customers/{id}` | 取引先 CRUD | ✅ #0003 |
-| POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計＋税率別内訳をサーバ計算) | ✅ #0003 / #0011 |
+| POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計＋税率別内訳＋入金状況をサーバ計算) | ✅ #0003 / #0011 / #0014 |
+| POST | `/invoices/{id}/payments` | 入金登録(過入金は拒否。応答は更新後の請求書=残高/状態込み) | ✅ #0014 |
 | GET/PUT | `/issuer` | 発行者(自社)情報の取得/設定(単一レコード) | ✅ #0011 |
 | (予定) | CSV 取込 | #0004 | ⏳ |
 

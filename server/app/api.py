@@ -12,7 +12,17 @@ from pydantic import BaseModel, Field
 
 from app import repository
 from app.db import default_db_path
-from app.domain import TAX_STANDARD, Customer, Invoice, Issuer, LineItem, tax_breakdown
+from app.domain import (
+    TAX_STANDARD,
+    Customer,
+    Invoice,
+    Issuer,
+    LineItem,
+    Payment,
+    summarize_payments,
+    tax_breakdown,
+    validate_new_payment,
+)
 
 router = APIRouter()
 
@@ -78,6 +88,11 @@ class IssuerOut(BaseModel):
     registration_number: str
 
 
+class PaymentIn(BaseModel):
+    amount: int
+    paid_at: str
+
+
 class InvoiceOut(BaseModel):
     id: int
     customer_id: int
@@ -85,6 +100,10 @@ class InvoiceOut(BaseModel):
     lines: list[LineItemOut]
     totals: TotalsOut
     tax_breakdown: list[TaxBreakdownItemOut]
+    # 入金状況(#0014)
+    paid: int
+    balance: int
+    status: str
 
 
 # --- 発行者(自社情報) ----------------------------------------------------
@@ -194,7 +213,10 @@ def create_invoice(body: InvoiceIn, db: str = Depends(get_db_path)) -> InvoiceOu
 
 @router.get("/invoices", response_model=list[InvoiceOut])
 def list_invoices(db: str = Depends(get_db_path)) -> list[InvoiceOut]:
-    return [_invoice_out(inv) for inv in repository.list_invoices(db)]
+    return [
+        _invoice_out(inv, repository.list_payments_for_invoice(db, inv.id))
+        for inv in repository.list_invoices(db)
+    ]
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceOut)
@@ -202,7 +224,28 @@ def get_invoice(invoice_id: int, db: str = Depends(get_db_path)) -> InvoiceOut:
     invoice = repository.get_invoice(db, invoice_id)
     if invoice is None:
         raise HTTPException(status_code=404, detail="請求書が見つからない")
-    return _invoice_out(invoice)
+    return _invoice_out(invoice, repository.list_payments_for_invoice(db, invoice_id))
+
+
+@router.post("/invoices/{invoice_id}/payments", response_model=InvoiceOut, status_code=201)
+def add_payment(
+    invoice_id: int, body: PaymentIn, db: str = Depends(get_db_path)
+) -> InvoiceOut:
+    invoice = repository.get_invoice(db, invoice_id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="請求書が見つからない")
+
+    existing = repository.list_payments_for_invoice(db, invoice_id)
+    already_paid = sum(p.amount for p in existing)
+    try:
+        # 不変条件: 入金額は正、入金合計は請求税込額を超えない(過入金は拒否)。
+        validate_new_payment(invoice.totals.total, already_paid, body.amount)
+        payment = Payment(invoice_id=invoice_id, amount=body.amount, paid_at=body.paid_at)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    repository.create_payment(db, payment)
+    return _invoice_out(invoice, existing + [payment])
 
 
 # --- 変換ヘルパ -----------------------------------------------------------
@@ -212,10 +255,11 @@ def _customer_out(c: Customer) -> CustomerOut:
     return CustomerOut(id=c.id, name=c.name)
 
 
-def _invoice_out(inv: Invoice) -> InvoiceOut:
+def _invoice_out(inv: Invoice, payments: list[Payment] | None = None) -> InvoiceOut:
     assert inv.id is not None
     totals = inv.totals
     breakdown = tax_breakdown(list(inv.lines))
+    pay = summarize_payments(totals.total, payments or [])
     return InvoiceOut(
         id=inv.id,
         customer_id=inv.customer_id,
@@ -239,4 +283,7 @@ def _invoice_out(inv: Invoice) -> InvoiceOut:
             )
             for b in breakdown
         ],
+        paid=pay.paid,
+        balance=pay.balance,
+        status=pay.status,
     )

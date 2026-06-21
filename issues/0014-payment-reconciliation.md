@@ -1,6 +1,6 @@
 # #0014 入金消込(Payment)ドメイン + API
 
-- status: open
+- status: done
 - created: 2026-06-21
 - 由来: requests/payment-reconciliation.md(ペルソナ要望・優先度 高)
 
@@ -31,6 +31,14 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - ドメイン: `Payment`(amount>0)、`validate_new_payment`(過入金拒否)、`summarize_payments`
+    (paid/balance/status を算出。unpaid/partial/paid)。
+  - 永続化: payments テーブル + repository(create_payment / list_payments_for_invoice)。
+  - API: `POST /invoices/{id}/payments`(404/422 を適切に)。請求書取得・一覧・入金登録の応答
+    (InvoiceOut)に `paid` / `balance` / `status` を追加。
+  - クライアントは未知フィールドを無視するため影響なし(入金 UI は別 issue で追加可能)。
+- 検証: `test_payment_domain.py`(7)+ `test_payment_api.py`(5)。`uv run pytest -q` = 43 passed。
+  `pwsh -File scripts/check.ps1` 緑(client 14 も維持)。
+- commits: (マージコミット参照)
