@@ -63,3 +63,35 @@ def calculate_totals(items: list[LineItem]) -> InvoiceTotals:
         taxable = sum(item.amount for item in items if item.tax_rate == rate)
         tax += _truncate_yen(Decimal(taxable) * rate)
     return InvoiceTotals(subtotal=subtotal, tax=tax, total=subtotal + tax)
+
+
+@dataclass(frozen=True)
+class Customer:
+    """取引先(請求先)。"""
+
+    name: str
+    id: int | None = None  # 永続化前は None。リポジトリが採番する。
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.name.strip():
+            raise ValueError("取引先名は必須")
+
+
+@dataclass(frozen=True)
+class Invoice:
+    """請求書。明細(LineItem)を1行以上持つ。合計はドメインで計算する。"""
+
+    customer_id: int
+    issue_date: str                       # ISO 'YYYY-MM-DD'(表示・並びの一貫性のため文字列で保持)
+    lines: tuple[LineItem, ...]
+    id: int | None = None
+
+    def __post_init__(self) -> None:
+        # 不変条件: 空の請求書は作らせない(合計0の請求書を誤って発行する事故を防ぐ)。
+        if len(self.lines) < 1:
+            raise ValueError("請求書は明細を1行以上必要とする")
+
+    @property
+    def totals(self) -> InvoiceTotals:
+        """合計は明細から都度計算する(冗長保存して食い違うのを避ける)。"""
+        return calculate_totals(list(self.lines))

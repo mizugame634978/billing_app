@@ -1,0 +1,182 @@
+"""HTTP 入出力(薄い api 層)。検証は pydantic、計算/不変条件はドメインに委譲する。
+
+route 定義順の罠に注意: FastAPI は登録順にマッチするため、固定パスは可変パス
+`/invoices/{invoice_id}` より **前** に定義する(在庫POC の知見)。本ファイルでは
+固定パスを先に置き、テスト(test_invoice_api.py)でも担保する。
+"""
+
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app import repository
+from app.db import default_db_path
+from app.domain import TAX_STANDARD, Customer, Invoice, LineItem
+
+router = APIRouter()
+
+
+def get_db_path() -> str:
+    """DB パスの依存(テストは dependency_overrides で一時ファイルに差し替える)。"""
+    return default_db_path()
+
+
+# --- スキーマ -------------------------------------------------------------
+
+class CustomerIn(BaseModel):
+    name: str
+
+
+class CustomerOut(BaseModel):
+    id: int
+    name: str
+
+
+class LineItemIn(BaseModel):
+    description: str
+    quantity: int
+    unit_price: int
+    tax_rate: float = float(TAX_STANDARD)  # 0.10 / 0.08。既定は標準税率。
+
+
+class LineItemOut(BaseModel):
+    description: str
+    quantity: int
+    unit_price: int
+    tax_rate: float
+    amount: int
+
+
+class InvoiceIn(BaseModel):
+    customer_id: int
+    issue_date: str
+    lines: list[LineItemIn] = Field(default_factory=list)
+
+
+class TotalsOut(BaseModel):
+    subtotal: int
+    tax: int
+    total: int
+
+
+class InvoiceOut(BaseModel):
+    id: int
+    customer_id: int
+    issue_date: str
+    lines: list[LineItemOut]
+    totals: TotalsOut
+
+
+# --- 取引先 CRUD ----------------------------------------------------------
+
+@router.post("/customers", response_model=CustomerOut, status_code=201)
+def create_customer(body: CustomerIn, db: str = Depends(get_db_path)) -> CustomerOut:
+    try:
+        customer = Customer(name=body.name)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    saved = repository.create_customer(db, customer)
+    return _customer_out(saved)
+
+
+@router.get("/customers", response_model=list[CustomerOut])
+def list_customers(db: str = Depends(get_db_path)) -> list[CustomerOut]:
+    return [_customer_out(c) for c in repository.list_customers(db)]
+
+
+@router.get("/customers/{customer_id}", response_model=CustomerOut)
+def get_customer(customer_id: int, db: str = Depends(get_db_path)) -> CustomerOut:
+    customer = repository.get_customer(db, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="取引先が見つからない")
+    return _customer_out(customer)
+
+
+@router.put("/customers/{customer_id}", response_model=CustomerOut)
+def update_customer(
+    customer_id: int, body: CustomerIn, db: str = Depends(get_db_path)
+) -> CustomerOut:
+    try:
+        customer = Customer(name=body.name)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    updated = repository.update_customer(db, customer_id, customer)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="取引先が見つからない")
+    return _customer_out(updated)
+
+
+@router.delete("/customers/{customer_id}", status_code=204)
+def delete_customer(customer_id: int, db: str = Depends(get_db_path)) -> None:
+    if not repository.delete_customer(db, customer_id):
+        raise HTTPException(status_code=404, detail="取引先が見つからない")
+
+
+# --- 請求書 ---------------------------------------------------------------
+
+@router.post("/invoices", response_model=InvoiceOut, status_code=201)
+def create_invoice(body: InvoiceIn, db: str = Depends(get_db_path)) -> InvoiceOut:
+    try:
+        lines = tuple(
+            LineItem(
+                description=ln.description,
+                quantity=ln.quantity,
+                unit_price=ln.unit_price,
+                tax_rate=Decimal(str(ln.tax_rate)),
+            )
+            for ln in body.lines
+        )
+        invoice = Invoice(
+            customer_id=body.customer_id, issue_date=body.issue_date, lines=lines
+        )
+    except ValueError as e:
+        # ドメインの不変条件違反(明細0件・負数・未対応税率など)は 422 で返す。
+        raise HTTPException(status_code=422, detail=str(e))
+
+    if repository.get_customer(db, body.customer_id) is None:
+        raise HTTPException(status_code=400, detail="存在しない取引先")
+
+    saved = repository.create_invoice(db, invoice)
+    return _invoice_out(saved)
+
+
+@router.get("/invoices", response_model=list[InvoiceOut])
+def list_invoices(db: str = Depends(get_db_path)) -> list[InvoiceOut]:
+    return [_invoice_out(inv) for inv in repository.list_invoices(db)]
+
+
+@router.get("/invoices/{invoice_id}", response_model=InvoiceOut)
+def get_invoice(invoice_id: int, db: str = Depends(get_db_path)) -> InvoiceOut:
+    invoice = repository.get_invoice(db, invoice_id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="請求書が見つからない")
+    return _invoice_out(invoice)
+
+
+# --- 変換ヘルパ -----------------------------------------------------------
+
+def _customer_out(c: Customer) -> CustomerOut:
+    assert c.id is not None
+    return CustomerOut(id=c.id, name=c.name)
+
+
+def _invoice_out(inv: Invoice) -> InvoiceOut:
+    assert inv.id is not None
+    totals = inv.totals
+    return InvoiceOut(
+        id=inv.id,
+        customer_id=inv.customer_id,
+        issue_date=inv.issue_date,
+        lines=[
+            LineItemOut(
+                description=ln.description,
+                quantity=ln.quantity,
+                unit_price=ln.unit_price,
+                tax_rate=float(ln.tax_rate),
+                amount=ln.amount,
+            )
+            for ln in inv.lines
+        ],
+        totals=TotalsOut(subtotal=totals.subtotal, tax=totals.tax, total=totals.total),
+    )

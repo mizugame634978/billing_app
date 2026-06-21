@@ -1,6 +1,6 @@
 # #0003 請求書ドメイン + API + 永続化
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -21,6 +21,17 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - ドメイン拡張(`app/domain.py`): `Customer`(名前必須)、`Invoice`(明細1行以上、`totals` は
+    `calculate_totals` で都度計算)。
+  - 永続化: `app/db.py`(生 sqlite3・スキーマ・接続ごとに `PRAGMA foreign_keys=ON`)、
+    `app/repository.py`(取引先 CRUD / 請求書 作成・取得・一覧。明細は1トランザクションで保存)。
+  - API: `app/api.py`(取引先 CRUD、請求書 作成/一覧/取得。合計はサーバ計算)。
+    固定パスを `/invoices/{id}` より前に定義し、route 順衝突をテストで担保。
+    ドメイン不変条件違反は 422、存在しない取引先は 400。
+  - DB パスは `BILLING_DB` で差し替え可。テストは `dependency_overrides` で一時 SQLite を使用。
+  - 起動時に `lifespan` でスキーマ初期化。
+- 検証: `server/tests/test_invoice_domain.py`(4) + `test_invoice_api.py`(6) を追加。
+  `cd server; uv run pytest -q` = 15 passed。`pwsh -File scripts/check.ps1` 緑。
+- commits: (マージコミット参照)

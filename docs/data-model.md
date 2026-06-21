@@ -3,15 +3,16 @@
 > エンティティと業務ルール(不変条件)、API の人間向け要約。実装が進むたびに更新する。
 > API の機械可読な最新仕様は FastAPI 内蔵の `/docs`(Swagger)/`/redoc` を見る。
 
-## 現状(bootstrap 時点)
-ドメインは消費税計算のみ実装済み。永続化・取引先・請求書本体は #0003 で導入予定。
+## 現状
+ドメイン(消費税計算)＋取引先・請求書・明細を実装し SQLite に永続化済み(#0003)。
+永続化は生 sqlite3(`app/db.py` / `app/repository.py`)、HTTP は `app/api.py`。
 
 ## エンティティ(計画含む)
 | エンティティ | 主な属性 | 状態 |
 |---|---|---|
 | LineItem(明細) | description, quantity, unit_price, tax_rate | ✅ 実装済(domain.py) |
-| Invoice(請求書) | id, customer_id, issue_date, lines[], totals | ⏳ #0003 |
-| Customer(取引先) | id, name, ... | ⏳ #0003 |
+| Invoice(請求書) | id, customer_id, issue_date, lines[], totals(計算) | ✅ #0003(domain + sqlite) |
+| Customer(取引先) | id, name | ✅ #0003(domain + sqlite) |
 | Payment(入金) | id, invoice_id, amount, paid_at | ⏳ 将来 |
 
 ## 不変条件(テストで固定する)
@@ -22,15 +23,20 @@
   明細ごとに端数処理しないこと(合計がずれる)。日本のインボイス制度に沿わせる。
 - 空の請求書の合計は 0/0/0。
 
-計画(#0003 以降で追加):
+実装済(#0003, `tests/test_invoice_domain.py`):
+- 取引先名は必須(空・空白のみは拒否)。
+- 請求書は明細を最低1行持つ(空請求書は作成不可)。
+- 請求書の合計(`Invoice.totals`)は `calculate_totals` と一致(冗長保存しない)。
+
+計画(以降で追加):
 - 入金額の合計は請求額(税込)を超えない(過入金の扱いは別途定義)。
-- 請求書は明細を最低1行持つ、等。
 
 ## API エンドポイント
 | メソッド | パス | 用途 | 状態 |
 |---|---|---|---|
 | GET | `/health` | 死活確認 | ✅ |
-| (予定) | `/customers`, `/invoices`, `/invoices/{id}` 等 | #0003 | ⏳ |
+| POST/GET/PUT/DELETE | `/customers`, `/customers/{id}` | 取引先 CRUD | ✅ #0003 |
+| POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計はサーバ計算) | ✅ #0003 |
 | (予定) | CSV 取込 | #0004 | ⏳ |
 
 ## 端数処理の補足(なぜ重要か)
