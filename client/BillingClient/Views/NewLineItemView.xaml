@@ -7,21 +7,22 @@
     <StackPanel Margin="12">
         <TextBlock Text="請求明細の入力" FontWeight="Bold" Margin="0,0,0,8" />
 
+        <!-- x:Name は UI スモークの操作シナリオ(#0007)から FindName で参照するために付けている -->
         <TextBlock Text="説明" />
-        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+        <TextBox x:Name="DescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
 
         <TextBlock Text="数量" />
-        <TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+        <TextBox x:Name="QuantityBox" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
 
         <TextBlock Text="単価" />
-        <TextBox Text="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+        <TextBox x:Name="UnitPriceBox" Text="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
 
-        <Button Content="追加" Command="{Binding AddCommand}" Width="80" HorizontalAlignment="Left" />
+        <Button x:Name="AddButton" Content="追加" Command="{Binding AddCommand}" Width="80" HorizontalAlignment="Left" />
 
         <!-- Run.Text は既定 TwoWay。Amount は読み取り専用なので明示的に OneWay にする -->
         <TextBlock Margin="0,8,0,0">
             <Run Text="金額(税抜): " />
-            <Run Text="{Binding Amount, Mode=OneWay}" />
+            <Run x:Name="AmountRun" Text="{Binding Amount, Mode=OneWay}" />
         </TextBlock>
     </StackPanel>
 </UserControl>

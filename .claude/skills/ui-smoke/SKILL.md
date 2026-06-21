@@ -1,0 +1,62 @@
+---
+name: ui-smoke
+description: billing_app の WPF クライアント(BillingClient)の起動と操作を自走で確認する。スモークを実行し before/after の PNG を Read して目視＋内蔵 assert で裏取りする。WPF/Prism の View・ViewModel・バインド・region を変更したとき、起動や操作シナリオ(入力→クリック→結果表示)が壊れていないかを人手の GUI 確認なしで検証したいときに使う。
+---
+
+# UI スモーク(WPF 起動＋操作の自走確認)
+
+WPF はオフスクリーンでも視覚ツリーを `RenderTargetBitmap` で PNG に焼ける。これを使い、実際の
+Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)を通したうえで操作シナリオを
+流し込み、操作前後を PNG 化して結線を assert し自動終了する。`dotnet build` では拾えない実行時の
+バインド/Command バグを、人が GUI を触らずに検出できる。デスクトップ依存なので `check.ps1` には
+入れない別レーン(`docs/autonomy-harness.md` §4)。
+
+## 実行手順
+
+1. スモークを走らせる(ビルド→実起動→操作→自動終了):
+
+   ```
+   pwsh -File scripts/ui-smoke.ps1
+   ```
+
+2. 機械判定: **exit 0** なら起動＋シナリオ assert が全て通っている。非0 は失敗。
+   - 標準出力の `UI-SMOKE: ...` 行に、検証した結線(region/view/vm)とシナリオ結果
+     (`amount=... (shown '...')`)が出る。`UI-SMOKE: FAILED ...` があれば原因が書いてある。
+
+3. 目視判定(必ずやる): 生成された 2 枚の PNG を Read して見る。
+   - `artifacts/shell-before.png` … 操作前(空フォーム、『追加』無効、金額0)
+   - `artifacts/shell-after.png` … 操作後(入力済み、『追加』有効、金額が計算値)
+
+   Read ツールで両方を開き、期待どおりの画面遷移になっているか自分の目で確認すること
+   (assert は構造を、PNG は見た目を裏取りする。両輪で確認する)。
+
+## 何を検証しているか(端から端まで)
+
+- region "ContentRegion" に `NewLineItemView` が載り、DataContext が `NewLineItemViewModel`。
+- 初期状態は『追加』が無効(CanAdd の UI 反映)。
+- TextBox 入力が VM に伝わる(コントロール→VM)。
+- 入力後に『追加』が有効化(CanExecuteChanged の UI 反映)。
+- 『追加』を UI Automation の Invoke で実クリック(Command 結線)。
+- Amount が「数量×単価」になり、画面表示も更新される(VM→コントロール、PropertyChanged)。
+
+## コードの場所 / シナリオの増やし方
+
+- スモーク本体: `client/BillingClient/UiSmoke.cs`
+  - 起動: `App.OnInitialized`(`docs` どおり base 前に `UiSmoke.MaybeArm` を呼ぶ)。
+  - 環境変数 `BILLING_UI_SMOKE` に after の PNG パスを渡すと起動(before は `-before` 派生)。
+  - 無ければ通常起動(本番動作には一切影響しない)。
+- スクリプト: `scripts/ui-smoke.ps1`(別レーン。`check.ps1` には混ぜない)。
+- 操作対象は XAML の `x:Name`(`DescriptionBox`/`QuantityBox`/`UnitPriceBox`/`AddButton`/`AmountRun`)で
+  `FindName` 参照している。新しい画面/操作を足すときは:
+  1. View に `x:Name` を付ける。
+  2. `UiSmoke.RunScenario` に「入力→操作→assert」を追記(値は先頭の `Scenario*` 定数)。
+  3. `pwsh -File scripts/ui-smoke.ps1` で exit 0 と PNG を確認。
+  - 画面が増えて1メソッドが膨らんだら、シナリオを分割する(別 issue で検討)。
+
+## 注意
+
+- ハング防止のフォールバックタイマー(8s)で必ず終わる。`UI-SMOKE: OK (timeout)` が出たら
+  `ContentRendered` が来ていない兆候なので、起動経路を疑う。
+- `artifacts/` は `.gitignore` 済み(PNG はコミットしない)。
+- これは「起動＋対話の健全性」スモーク。網羅的な UI テストが要るようになったら
+  `BillingClient.UiTests`(将来)を別に立てる。
