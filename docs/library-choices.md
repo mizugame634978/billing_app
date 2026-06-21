@@ -8,10 +8,16 @@
 inventory_poc を踏襲: uv(環境)/ pytest(テスト)/ 生 sqlite3 予定(ORMなし、規模増で SQLAlchemy 検討)。
 pydantic / uvicorn / httpx は `fastapi[standard]` 同梱。
 
-## クライアント側 (.NET / WPF) — Prism 採用
+## クライアント側 (.NET / WPF) — Prism 採用(8 系 = MIT 最終 8.1.97 に固定)
+
+**ライセンス方針により Prism は 8 系(MIT 最終版 8.1.97)に固定する**(#0005)。9 系は商用ライセンス
+寄りに移行しているため、将来の商用化余地を残す目的で MIT である 8 系を採用。
+8 系の WPF ホストパッケージは `Prism.DryIoc`(9 系名の `Prism.DryIoc.Wpf` は 8 系には存在しない)。
+Core が使う `BindableBase` / `DelegateCommand` の名前空間は 8 系・9 系で同一のためコードは無変更。
+
 | 選定 | 役割 | 理由 |
 |---|---|---|
-| **Prism (Prism.Core / Prism.DryIoc.Wpf)** | アプリ全体フレームワーク | ユーザ指定。MVVM＋DIコンテナ＋region ナビゲーション＋モジュール＋DialogService＋EventAggregator を一式で提供。**画面数が増える中規模/大規模で効く** |
+| **Prism (Prism.Core 8.1.97 / Prism.DryIoc 8.1.97)** | アプリ全体フレームワーク | ユーザ指定。MVVM＋DIコンテナ＋region ナビゲーション＋モジュール＋DialogService＋EventAggregator を一式で提供。**画面数が増える中規模/大規模で効く**。MIT 最終の 8 系に固定 |
 | Prism.Core を Core プロジェクトで使用 | VM の基底(BindableBase/DelegateCommand) | **Prism.Core は UI 非依存** → ViewModel を WPF 非参照の Core に隔離でき、xUnit でテスト可能(テスト容易性を維持) |
 | xUnit | C#テスト | .NET 標準的、dotnet test と好相性 |
 | NSubstitute | モック | 構文が素直。Moq の SponsorLink 騒動を避けた |
@@ -36,11 +42,12 @@ inventory_poc は2タブ・小規模だったため「最小部品」の Communi
   **issue 単位で1概念ずつ**導入する(まず #0002 で最小シェル+region 1つ)。
 
 ## ライセンス注意(重要)
-- Prism は 9 系で **商用ライセンス寄り**に移行している(NuGet からの復元自体は可能)。
-  個人開発・学習用途では一般に問題になりにくいが、**商用配布する段階になったら
-  Prism のライセンス条件を必ず確認する**こと。MIT の頃(8系以前)とは扱いが異なる。
-- 代替を選ぶ余地: 本気でライセンスを避けたいなら CommunityToolkit.Mvvm(無料・MS系)+ 自前の
-  軽量ナビゲーションという選択もある。今回はユーザ指定により Prism を採用。
+- Prism は 9 系で **商用ライセンス寄り**に移行している。本プロジェクトは将来の商用化余地を残すため、
+  **MIT である 8 系(最終 8.1.97)に固定する**(#0005)。9 系へ上げるとライセンス条件が変わるので上げない。
+- 8.1.97 は MIT 最終版で**今後の機能追加はない**。9 系固有機能(Dialogs 再編・新 DI 抽象等)は使わない方針。
+  現状の Core も #0002 の最小シェルも 8 系の機能範囲で十分。
+- さらにライセンスを避けたい場合の代替: CommunityToolkit.Mvvm(無料・MS系)+ 自前の軽量ナビゲーション。
+  今回はユーザ指定により Prism(8 系)を採用。
 
 ## 今後・規模が増えたら見直す
 - 生 SQL → SQLAlchemy(+FK 宣言 → ER 図を自動生成しコードとの乖離を無くす)。

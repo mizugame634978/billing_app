@@ -27,8 +27,8 @@
 ## クライアント構成(WPF + Prism)
 | プロジェクト | 役割 | 参照 |
 |---|---|---|
-| `BillingClient.Core` | ViewModel・APIクライアント・ロジック | Prism.Core(UI非依存) |
-| `BillingClient`(予定) | WPF View / Shell / region / DI | Prism.DryIoc.Wpf, Core |
+| `BillingClient.Core` | ViewModel・APIクライアント・ロジック | Prism.Core 8.1.97(UI非依存) |
+| `BillingClient`(予定) | WPF View / Shell / region / DI | Prism.DryIoc 8.1.97(8系の WPF ホスト), Core |
 | `BillingClient.Tests` | ViewModel ユニットテスト | xUnit, NSubstitute, Core |
 | `BillingClient.UiTests`(将来) | バインディング健全性(Show()) | check 対象外(デスクトップ依存) |
 
