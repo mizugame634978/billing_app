@@ -7,7 +7,7 @@ API/HTTP には依存しない。接続はオペレーション毎に開閉す�
 from decimal import Decimal
 
 from app.db import connect
-from app.domain import Customer, Invoice, LineItem
+from app.domain import Customer, Invoice, Issuer, LineItem
 
 
 # --- 取引先 ---------------------------------------------------------------
@@ -105,6 +105,33 @@ def list_invoices(db_path: str) -> list[Invoice]:
             ).fetchall()
             invoices.append(_rows_to_invoice(head, line_rows))
     return invoices
+
+
+# --- 発行者(自社情報) -----------------------------------------------------
+
+def get_issuer(db_path: str) -> Issuer | None:
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT name, address, registration_number FROM issuer WHERE id = 1"
+        ).fetchone()
+    if row is None:
+        return None
+    return Issuer(
+        name=row["name"],
+        address=row["address"],
+        registration_number=row["registration_number"],
+    )
+
+
+def upsert_issuer(db_path: str, issuer: Issuer) -> Issuer:
+    """発行者情報を1レコード(id=1固定)で書き込む(INSERT OR REPLACE)。"""
+    with connect(db_path) as conn:
+        conn.execute(
+            """INSERT OR REPLACE INTO issuer (id, name, address, registration_number)
+               VALUES (1, ?, ?, ?)""",
+            (issuer.name, issuer.address, issuer.registration_number),
+        )
+    return issuer
 
 
 # --- 変換ヘルパ -----------------------------------------------------------

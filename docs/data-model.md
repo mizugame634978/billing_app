@@ -13,6 +13,7 @@
 | LineItem(明細) | description, quantity, unit_price, tax_rate | ✅ 実装済(domain.py) |
 | Invoice(請求書) | id, customer_id, issue_date, lines[], totals(計算) | ✅ #0003(domain + sqlite) |
 | Customer(取引先) | id, name | ✅ #0003(domain + sqlite) |
+| Issuer(発行者/自社) | name, address, registration_number(T+13桁) | ✅ #0011(単一レコード id=1) |
 | Payment(入金) | id, invoice_id, amount, paid_at | ⏳ 将来 |
 
 ## 不変条件(テストで固定する)
@@ -28,6 +29,11 @@
 - 請求書は明細を最低1行持つ(空請求書は作成不可)。
 - 請求書の合計(`Invoice.totals`)は `calculate_totals` と一致(冗長保存しない)。
 
+実装済(#0011, `tests/test_domain.py`):
+- 発行者の登録番号は **半角 'T' + ASCII 数字13桁** のみ(全角数字・桁数違い・接頭辞無しは拒否)。
+- 発行者名・住所は必須。
+- 税率別内訳(`tax_breakdown`)の消費税合計は `calculate_totals` の tax と一致する。
+
 計画(以降で追加):
 - 入金額の合計は請求額(税込)を超えない(過入金の扱いは別途定義)。
 
@@ -36,7 +42,8 @@
 |---|---|---|---|
 | GET | `/health` | 死活確認 | ✅ |
 | POST/GET/PUT/DELETE | `/customers`, `/customers/{id}` | 取引先 CRUD | ✅ #0003 |
-| POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計はサーバ計算) | ✅ #0003 |
+| POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計＋税率別内訳をサーバ計算) | ✅ #0003 / #0011 |
+| GET/PUT | `/issuer` | 発行者(自社)情報の取得/設定(単一レコード) | ✅ #0011 |
 | (予定) | CSV 取込 | #0004 | ⏳ |
 
 ## 端数処理の補足(なぜ重要か)

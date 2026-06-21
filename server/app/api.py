@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app import repository
 from app.db import default_db_path
-from app.domain import TAX_STANDARD, Customer, Invoice, LineItem
+from app.domain import TAX_STANDARD, Customer, Invoice, Issuer, LineItem, tax_breakdown
 
 router = APIRouter()
 
@@ -60,12 +60,63 @@ class TotalsOut(BaseModel):
     total: int
 
 
+class TaxBreakdownItemOut(BaseModel):
+    tax_rate: float
+    taxable: int
+    tax: int
+
+
+class IssuerIn(BaseModel):
+    name: str
+    address: str
+    registration_number: str
+
+
+class IssuerOut(BaseModel):
+    name: str
+    address: str
+    registration_number: str
+
+
 class InvoiceOut(BaseModel):
     id: int
     customer_id: int
     issue_date: str
     lines: list[LineItemOut]
     totals: TotalsOut
+    tax_breakdown: list[TaxBreakdownItemOut]
+
+
+# --- 発行者(自社情報) ----------------------------------------------------
+
+@router.get("/issuer", response_model=IssuerOut)
+def get_issuer(db: str = Depends(get_db_path)) -> IssuerOut:
+    issuer = repository.get_issuer(db)
+    if issuer is None:
+        raise HTTPException(status_code=404, detail="発行者情報が未設定")
+    return IssuerOut(
+        name=issuer.name,
+        address=issuer.address,
+        registration_number=issuer.registration_number,
+    )
+
+
+@router.put("/issuer", response_model=IssuerOut)
+def upsert_issuer(body: IssuerIn, db: str = Depends(get_db_path)) -> IssuerOut:
+    try:
+        issuer = Issuer(
+            name=body.name,
+            address=body.address,
+            registration_number=body.registration_number,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    repository.upsert_issuer(db, issuer)
+    return IssuerOut(
+        name=issuer.name,
+        address=issuer.address,
+        registration_number=issuer.registration_number,
+    )
 
 
 # --- 取引先 CRUD ----------------------------------------------------------
@@ -164,6 +215,7 @@ def _customer_out(c: Customer) -> CustomerOut:
 def _invoice_out(inv: Invoice) -> InvoiceOut:
     assert inv.id is not None
     totals = inv.totals
+    breakdown = tax_breakdown(list(inv.lines))
     return InvoiceOut(
         id=inv.id,
         customer_id=inv.customer_id,
@@ -179,4 +231,12 @@ def _invoice_out(inv: Invoice) -> InvoiceOut:
             for ln in inv.lines
         ],
         totals=TotalsOut(subtotal=totals.subtotal, tax=totals.tax, total=totals.total),
+        tax_breakdown=[
+            TaxBreakdownItemOut(
+                tax_rate=float(b.tax_rate),
+                taxable=b.taxable,
+                tax=b.tax,
+            )
+            for b in breakdown
+        ],
     )
