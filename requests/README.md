@@ -18,10 +18,12 @@
 3. これにより「受け入れテスト未定義の曖昧な作業」を自走ループが誤って拾うのを防ぐ
    (`docs/autonomy-harness.md` §4.5)。
 
-## 現在の要望(優先度はペルソナ視点の目安)
-| ファイル | 要望 | 優先度 | 関連 |
+## 要望一覧(2026-06-21: すべて issue へ昇格済み)
+| ファイル | 要望 | 優先度 | 昇格先 |
 |---|---|---|---|
-| [payment-reconciliation.md](payment-reconciliation.md) | 入金を記録して未回収を把握したい | 高 | 将来 issue |
-| [invoice-pdf-print.md](invoice-pdf-print.md) | 請求書を取引先に渡せる形(PDF/印刷)にしたい | 高 | #0011 と連携 |
-| [monthly-report.md](monthly-report.md) | 月次の売上・消費税額を把握したい | 中 | 将来 issue |
-| [customer-history-search.md](customer-history-search.md) | 取引先ごとの請求履歴を探したい | 中 | #0010 の発展 |
+| [payment-reconciliation.md](payment-reconciliation.md) | 入金を記録して未回収を把握したい | 高 | #0014 |
+| [invoice-pdf-print.md](invoice-pdf-print.md) | 請求書を取引先に渡せる形(PDF/印刷)にしたい | 高 | #0015 |
+| [monthly-report.md](monthly-report.md) | 月次の売上・消費税額を把握したい | 中 | #0016 |
+| [customer-history-search.md](customer-history-search.md) | 取引先ごとの請求履歴を探したい | 中 | #0017 |
+
+新しい要望が来たらこの表に追記し、着手時に `issues/` へ昇格する。
