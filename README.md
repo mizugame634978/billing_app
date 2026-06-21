@@ -18,16 +18,21 @@ inventory_poc の**自走ハーネスを引き継ぎ**、テーマとライブ�
 cd server
 uv run fastapi dev app/main.py      # http://127.0.0.1:8000  (/docs で API)
 ```
-クライアント(WPF シェルは #0002 で実装予定):
+クライアント(WPF アプリ):
 ```
 cd client
-dotnet build
+dotnet run --project BillingClient   # 上部ナビ: 請求書作成 / 一覧 / 月次集計。サーバ起動済み前提
 ```
 
-## テスト / 統一チェック
+## テスト(3レーン)
 ```
-pwsh -File scripts/check.ps1        # 高速チェック: server pytest + client ViewModel テスト(自走の合図)
+pwsh -File scripts/check.ps1         # 高速・決定的(自走の合図): server pytest + client VM/契約テスト
+pwsh -File scripts/ui-smoke.ps1      # UI スモーク: WPF を起動→操作→PNG 化して検証(別レーン・デスクトップ依存)
+pwsh -File scripts/integration.ps1   # 結合: クライアント↔実 FastAPI を実 HTTP で検証(別レーン・要 uv)
 ```
+- `check.ps1` だけが常時の合図。ui-smoke / integration は重い/環境依存なので別レーン。
+- ui-smoke の使い方・シナリオ追加は skill `ui-smoke`(`.claude/skills/ui-smoke/`)。
+- 設計の整理は `docs/autonomy-harness.md` §4。
 
 ## 自走ハーネスを有効にする(初回のみ)
 ハーネス(Stop hook・権限)は **このフォルダを作業ルートにして** claude を起動したときだけ効く
@@ -43,12 +48,14 @@ claude
 
 ## リポジトリ構成
 ```
-server/    FastAPI(domain/api/repository 予定) と pytest
-client/    WPF + Prism。Core(VM, UI非依存) / Tests(xUnit) / WPF本体(予定)
+server/    FastAPI: domain / api / repository / db / render / config と pytest
+client/    WPF + Prism。Core(VM・Models・Services, UI非依存) / BillingClient(WPF本体)
+           / Tests(xUnit) / IntegrationTests(実サーバ e2e)
 docs/      設計・振り返りドキュメント(下記索引)
 issues/    issue 駆動の作業記録(1機能=1ファイル)
-scripts/   check.ps1(統一テスト) / stop-check.ps1(Stop hook 本体)
-.claude/   このプロジェクト用 Claude Code 設定(example をコピーして有効化)
+requests/  ビジネス要望のバックログ(着手時に issues/ へ昇格)
+scripts/   check.ps1 / ui-smoke.ps1 / integration.ps1 / stop-check.ps1
+.claude/   Claude Code 設定(example をコピーして有効化)+ skills/ui-smoke
 ```
 
 ## ドキュメント索引
@@ -59,3 +66,4 @@ scripts/   check.ps1(統一テスト) / stop-check.ps1(Stop hook 本体)
 - `docs/autonomy-harness.md` — 自走ハーネス(統一チェック・Stop hook・受け入れテスト必須ルール)
 - `docs/library-choices.md` — Prism 採用理由・トレードオフ・ライセンス注意
 - `docs/claude-code-settings-scope.md` — 設定が起動ディレクトリ依存である注意
+- `requests/README.md` — ビジネス要望バックログと issue への昇格フロー
