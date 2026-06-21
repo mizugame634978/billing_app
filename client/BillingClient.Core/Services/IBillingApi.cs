@@ -10,4 +10,5 @@ public interface IBillingApi
     Task<InvoiceDto> GetInvoiceAsync(int id);
     Task<TaxRatesDto> GetTaxRatesAsync();
     Task<InvoiceDto> AddPaymentAsync(int invoiceId, int amount, string paidAt);
+    Task<List<MonthlyRowDto>> GetMonthlyReportAsync(string from, string to);
 }
