@@ -1,14 +1,22 @@
 # Changelog
 
-## [Unreleased]
-### Added
-- #0001 ハーネス bootstrap: inventory_poc の自走ハーネスを移植。
-  - サーバ: FastAPI + uv、消費税計算ドメイン(`app/domain.py`)と pytest(5件)。
-  - クライアント: `BillingClient.Core`(Prism.Core)+ サンプル VM、`BillingClient.Tests`(3件)。
-  - ハーネス: `scripts/check.ps1` / `stop-check.ps1`、`.claude/settings.example.json`、docs/issues 一式。
-  - 統一チェック `scripts/check.ps1` が緑。
+> 変更の詳細・背景・テストは **`issues/NNNN-*.md` と `git log`** が一次情報。
+> ここは大きなマイルストーンだけを軽くまとめる(二重メンテを避けるため)。
 
-### Backlog (open issues)
-- #0002 WPF + Prism シェル(最小)
-- #0003 請求書ドメイン + API + 永続化
-- #0004 CSV 取込
+## [Unreleased]
+
+### 基盤 / 自走ハーネス
+- 自走ハーネス移植(#0001)。Prism を 8 系(MIT 最終 8.1.97)に固定(#0005)。
+- テスト3レーン: 高速 `check`(pytest + VM/契約)、`ui-smoke`(WPF 起動→操作→PNG, #0006–#0008)、
+  `integration`(クライアント↔実 FastAPI, #0021)。
+
+### サーバ(FastAPI / SQLite)
+- 取引先・請求書・明細・合計(#0003)。適格請求書: 自社情報・登録番号・税率別内訳(#0011)。
+- 税率を設定値に集約(#0013)。入金消込(#0014)。請求書 印刷HTML(#0015)。月次集計(#0016)。
+
+### クライアント(WPF + Prism)
+- 請求書作成(#0009)、一覧・詳細(#0010)、API エラー表示(#0012)。
+- 入金画面(#0018)、月次ダッシュボード(#0019)、印刷ボタン導線(#0020)。
+
+### 未着手
+- #0004 CSV 取込 / #0017 取引先別 請求履歴・絞り込み。

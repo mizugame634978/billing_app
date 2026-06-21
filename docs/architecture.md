@@ -4,10 +4,10 @@
 
 ## 全体構成
 ```
-[WPF + Prism クライアント]  --HTTP/JSON-->  [FastAPI サーバ]  -->  [永続化(SQLite 予定)]
+[WPF + Prism クライアント]  --HTTP/JSON-->  [FastAPI サーバ]  -->  [永続化(SQLite)]
    View(WPF)                                  api 層(薄い)
    ViewModel(BillingClient.Core/Prism.Core)   domain 層(純粋・テストの中心)
-                                              repository 層
+   Services(IBillingApi/Http)                 repository 層
 ```
 
 ## 設計思想(inventory_poc から継承)
@@ -20,27 +20,43 @@
 ## レイヤと責務(サーバ)
 | 層 | 責務 | 依存してよいもの |
 |---|---|---|
-| `app/domain.py` | 業務ルール・計算・不変条件 | 標準ライブラリのみ(FastAPI/DB/HTTP 不可) |
-| `app/api`(予定) | HTTP 入出力・バリデーション・DI | domain / repository |
-| `app/repository`(予定) | 永続化の抽象と実装 | domain |
+| `app/domain.py` | 業務ルール・計算・不変条件(請求/入金/集計) | 標準ライブラリ + `app/config` |
+| `app/config.py` | 税率など設定の単一ソース(#0013) | 標準ライブラリのみ |
+| `app/api.py` | HTTP 入出力・検証・DI(薄い) | domain / repository / render |
+| `app/repository.py` | 永続化(生 sqlite3、接続毎開閉) | domain / db |
+| `app/db.py` | 接続・スキーマ・FK 有効化 | 標準ライブラリのみ |
+| `app/render.py` | 請求書の印刷用 HTML 生成(#0015) | domain |
 
 ## クライアント構成(WPF + Prism)
 | プロジェクト | 役割 | 参照 |
 |---|---|---|
-| `BillingClient.Core` | ViewModel・APIクライアント・ロジック | Prism.Core 8.1.97(UI非依存) |
-| `BillingClient`(予定) | WPF View / Shell / region / DI | Prism.DryIoc 8.1.97(8系の WPF ホスト), Core |
-| `BillingClient.Tests` | ViewModel ユニットテスト | xUnit, NSubstitute, Core |
-| UI スモーク(`scripts/ui-smoke.ps1`, skill `ui-smoke`) | 起動＋操作: 実起動→入力→『追加』クリック→before/after を PNG 化し結線を assert | check 対象外(デスクトップ依存)。#0006/#0007 |
-| `BillingClient.UiTests`(将来) | バインディング健全性の網羅テスト | check 対象外(デスクトップ依存) |
+| `BillingClient.Core` | ViewModel / Models(DTO) / Services(`IBillingApi`・`HttpBillingApi`・`IUrlLauncher`・`BillingJson`)/ ロジック | Prism.Core 8.1.97(UI非依存) |
+| `BillingClient` | WPF View / Shell / region / navigation / DI(DryIoc) | Prism.DryIoc 8.1.97, Core |
+| `BillingClient.Tests` | ViewModel・JSON契約 ユニットテスト(check 対象) | xUnit, NSubstitute, Core |
+| `BillingClient.IntegrationTests` | クライアント↔実サーバ e2e(#0021、別レーン・要 uv) | xUnit, Core |
+| UI スモーク(`scripts/ui-smoke.ps1`, skill `ui-smoke`) | 実起動→操作→before/after を PNG 化し結線を assert(別レーン・デスクトップ依存) | #0006/#0007/#0008 |
 
 Prism を使う理由・region/navigation の利点は `docs/library-choices.md`。
+テスト3レーン(check / ui-smoke / integration)の整理は `docs/autonomy-harness.md` §4。
 
-## 機能ロードマップ(issue 化して順次。1機能=1issue)
-- [x] #0001 ハーネス bootstrap(サーバ smoke + Core/Tests smoke + 統一チェック緑)
-- [x] #0002 WPF + Prism シェル(PrismApplication / DI / region 1つ / 起動確認)
-- [x] #0003 請求書ドメイン+API(取引先・請求書・明細・合計、SQLite 永続化)
-- [ ] #0004 CSV 取込(明細または取引先の一括インポート、検証・エラー行報告)
-- [ ] (以降) 入金消込 / 請求書PDF or 帳票 / 期間集計 / 認証 など
+## 機能ロードマップ(issue 化して順次。1機能=1issue。詳細は各 `issues/NNNN`)
+基盤・ハーネス:
+- [x] #0001 bootstrap / #0002 Prism シェル / #0005 Prism 8系(MIT)固定
+- [x] #0006–#0008 UI スモーク(オフスクリーン描画→操作→PNG、シナリオ選択)
+- [x] #0021 クライアント↔実サーバ 結合スモーク(別レーン)
+
+サーバ(domain/API/SQLite):
+- [x] #0003 取引先・請求書・明細・合計 / #0011 自社情報+適格請求書(登録番号・税率別内訳)
+- [x] #0013 税率を設定値へ集約 / #0014 入金消込 / #0015 請求書 印刷HTML / #0016 月次集計
+
+クライアント画面(WPF):
+- [x] #0009 請求書作成 / #0010 一覧・詳細 / #0012 API エラー表示
+- [x] #0018 入金画面 / #0019 月次ダッシュボード / #0020 印刷ボタン導線
+
+残り:
+- [ ] #0004 CSV 取込(一括インポート・エラー行報告)
+- [ ] #0017 取引先別 請求履歴・絞り込み
+- [ ] (将来候補)認証・複数ユーザ、PDF 直出力、入金 CSV など(`requests/` 起点)
 
 ## スケールに向けた留意(最初から効かせる)
 - check は fast/決定的のみ。重い統合・UI は別レーン(autonomy-harness.md §4)。
