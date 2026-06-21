@@ -1,6 +1,6 @@
 # #0015 請求書の帳票出力(印刷用 HTML → PDF)
 
-- status: open
+- status: done
 - created: 2026-06-21
 - 由来: requests/invoice-pdf-print.md(ペルソナ要望・優先度 高)
 
@@ -26,6 +26,12 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - `app/render.py`(標準ライブラリのみの純粋関数 `render_invoice_html`)で印刷用 HTML を生成。
+    ユーザ入力は `html.escape`。税率は `10%`/`8%` 表記、税率別内訳・税抜/税/税込を表に出力。
+  - API: `GET /invoices/{id}/print`(text/html)。発行者未設定は **400**、不明請求書は **404**。
+  - 当面は「ブラウザ印刷で PDF 化」想定(PDF 直出力ライブラリは未導入)。
+- 検証: `test_invoice_print.py`(3: 必須項目含有 / 発行者未設定400 / 不明404)。
+  `uv run pytest -q` = 46 passed。`pwsh -File scripts/check.ps1` 緑。
+- commits: (マージコミット参照)

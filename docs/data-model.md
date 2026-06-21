@@ -46,6 +46,7 @@
 | POST/GET/PUT/DELETE | `/customers`, `/customers/{id}` | 取引先 CRUD | ✅ #0003 |
 | POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計＋税率別内訳＋入金状況をサーバ計算) | ✅ #0003 / #0011 / #0014 |
 | POST | `/invoices/{id}/payments` | 入金登録(過入金は拒否。応答は更新後の請求書=残高/状態込み) | ✅ #0014 |
+| GET | `/invoices/{id}/print` | 請求書の印刷用 HTML(発行者・登録番号・税率別内訳含む。発行者未設定は400) | ✅ #0015 |
 | GET/PUT | `/issuer` | 発行者(自社)情報の取得/設定(単一レコード) | ✅ #0011 |
 | (予定) | CSV 取込 | #0004 | ⏳ |
 
