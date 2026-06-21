@@ -7,7 +7,7 @@ API/HTTP には依存しない。接続はオペレーション毎に開閉す�
 from decimal import Decimal
 
 from app.db import connect
-from app.domain import Customer, Invoice, Issuer, LineItem
+from app.domain import Customer, Invoice, Issuer, LineItem, Payment
 
 
 # --- 取引先 ---------------------------------------------------------------
@@ -132,6 +132,34 @@ def upsert_issuer(db_path: str, issuer: Issuer) -> Issuer:
             (issuer.name, issuer.address, issuer.registration_number),
         )
     return issuer
+
+
+# --- 入金 -----------------------------------------------------------------
+
+def create_payment(db_path: str, payment: Payment) -> Payment:
+    with connect(db_path) as conn:
+        cur = conn.execute(
+            "INSERT INTO payments (invoice_id, amount, paid_at) VALUES (?, ?, ?)",
+            (payment.invoice_id, payment.amount, payment.paid_at),
+        )
+        return Payment(
+            invoice_id=payment.invoice_id,
+            amount=payment.amount,
+            paid_at=payment.paid_at,
+            id=cur.lastrowid,
+        )
+
+
+def list_payments_for_invoice(db_path: str, invoice_id: int) -> list[Payment]:
+    with connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, invoice_id, amount, paid_at FROM payments WHERE invoice_id = ? ORDER BY id",
+            (invoice_id,),
+        ).fetchall()
+    return [
+        Payment(invoice_id=r["invoice_id"], amount=r["amount"], paid_at=r["paid_at"], id=r["id"])
+        for r in rows
+    ]
 
 
 # --- 変換ヘルパ -----------------------------------------------------------

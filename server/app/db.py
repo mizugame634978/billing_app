@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS issuer (
     address             TEXT NOT NULL,
     registration_number TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS payments (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    amount     INTEGER NOT NULL,
+    paid_at    TEXT NOT NULL
+);
 """
 
 
