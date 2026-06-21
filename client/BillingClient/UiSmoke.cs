@@ -9,6 +9,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using BillingClient.Core.Models;
 using BillingClient.Core.ViewModels;
 using BillingClient.Views;
 using Prism.Regions;
@@ -43,6 +44,7 @@ internal static class UiSmoke
     private static readonly IReadOnlyList<Scenario> AllScenarios = new[]
     {
         new Scenario("new-line-item", RunNewLineItemScenario),
+        new Scenario("invoice-create", RunInvoiceCreateScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -151,6 +153,110 @@ internal static class UiSmoke
         if (shown != ExpectedAmount.ToString())
             throw new InvalidOperationException($"表示金額 期待 '{ExpectedAmount}' だが '{shown}'");
     }
+
+    // --- シナリオ: 請求書作成画面(#0009) -----------------------------------
+
+    private static void RunInvoiceCreateScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "InvoiceCreateView");
+        Pump();
+
+        var view = ResolveView<InvoiceCreateView, InvoiceCreateViewModel>(regionManager, "ContentRegion");
+        var loadButton = Named<Button>(view, "LoadButton");
+        var customerCombo = Named<ComboBox>(view, "CustomerCombo");
+        var addLineButton = Named<Button>(view, "AddLineButton");
+        var createButton = Named<Button>(view, "CreateButton");
+        var previewRun = Named<Run>(view, "PreviewRun");
+        var resultBorder = Named<FrameworkElement>(view, "ResultBorder");
+        var vm = (InvoiceCreateViewModel)view.DataContext;
+
+        // レイアウト完了を待つ
+        Pump();
+
+        // 初期状態: 顧客未選択 → Create/AddLine 不可
+        if (createButton.IsEnabled)
+            throw new InvalidOperationException("初期状態で作成ボタンが有効");
+
+        // 取引先 ComboBox はユーザが選べる(=有効)必要がある。無効だと選択不能で作成不能になる。
+        // 過去に IsEnable を HasCreated に誤バインドして無効化するバグがあった(#0009 レビュー)。
+        if (!customerCombo.IsEnabled)
+            throw new InvalidOperationException("取引先 ComboBox が無効(ユーザが選択できない)");
+
+        // 未作成のうちは「作成完了」ボックスは隠れているべき。
+        if (resultBorder.Visibility == Visibility.Visible)
+            throw new InvalidOperationException("未作成なのに作成完了ボックスが表示されている");
+
+        // 取引先リストを VM に直接セット(API 無し環境用) → ComboBox に項目が出る
+        vm.SetCustomersForTesting(
+        [
+            new CustomerDto { Id = 1, Name = "スモークテストA" },
+            new CustomerDto { Id = 2, Name = "スモークテストB" },
+        ]);
+        Pump();
+
+        // Load ボタンを押して取得シミュレート(VM の Customers は上書きされるが UI 操作として記録)
+        Invoke(loadButton);
+        Pump();
+
+        // ComboBox で選択
+        customerCombo.SelectedIndex = 0;
+        Pump();
+
+        // 明細追加が有効になる
+        if (!addLineButton.IsEnabled)
+            throw new InvalidOperationException("顧客選択後も明細追加が無効");
+
+        // 明細を2行追加 (ボタンを実クリック)
+        Invoke(addLineButton);
+        Pump();
+        Invoke(addLineButton);
+        Pump();
+
+        if (vm.LineCount != 2)
+            throw new InvalidOperationException($"明細行数 期待 2 だが {vm.LineCount}");
+
+        vm.Lines[0].Description = "商品X";
+        vm.Lines[0].Quantity = 3;
+        vm.Lines[0].UnitPrice = 1000;
+        Pump();
+
+        if (vm.PreviewSubtotal != 3000)
+            throw new InvalidOperationException($"プレビュー 期待 3000 だが {vm.PreviewSubtotal}");
+
+        vm.Lines[1].Description = "商品Y";
+        vm.Lines[1].Quantity = 2;
+        vm.Lines[1].UnitPrice = 500;
+        Pump();
+
+        if (vm.PreviewSubtotal != 4000)
+            throw new InvalidOperationException($"プレビュー 期待 4000 だが {vm.PreviewSubtotal}");
+
+        // 2行目を削除
+        vm.RemoveLineCommand.Execute(vm.Lines[1]);
+        Pump();
+
+        if (vm.LineCount != 1)
+            throw new InvalidOperationException($"削除後 期待 1 行だが {vm.LineCount}");
+
+        if (vm.PreviewSubtotal != 3000)
+            throw new InvalidOperationException($"削除後プレビュー 期待 3000 だが {vm.PreviewSubtotal}");
+
+        // 作成ボタンが有効
+        if (!createButton.IsEnabled)
+            throw new InvalidOperationException("準備完了状態で作成ボタンが無効");
+
+        var shown = previewRun.Text?.Trim();
+        if (shown != "3000")
+            throw new InvalidOperationException($"プレビュー表示 期待 '3000' だが '{shown}'");
+
+        // ComboBox が選択済みで表示されているか確認
+        if (customerCombo.SelectedIndex != 0)
+            throw new InvalidOperationException("ComboBox が選択状態になっていない");
+        var comboText = customerCombo.Text;
+        if (!comboText.Contains("スモークテストA"))
+            throw new InvalidOperationException($"ComboBox 表示期待 'スモークテストA' だが '{comboText}'");
+    }
+
 
     // --- 共通ヘルパ -----------------------------------------------------------
 

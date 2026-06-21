@@ -1,12 +1,21 @@
 using System.Windows;
+using Prism.Regions;
 
 namespace BillingClient.Views;
 
-/// <summary>メインウィンドウ。region のホストに徹し、ロジックは持たない。</summary>
+/// <summary>メインウィンドウ。region のホストと画面遷移のトリガを提供する。</summary>
 public partial class Shell : Window
 {
-    public Shell()
+    private readonly IRegionManager _regionManager;
+
+    public Shell(IRegionManager regionManager)
     {
+        _regionManager = regionManager;
         InitializeComponent();
+    }
+
+    private void OnNavigateCreate(object sender, RoutedEventArgs e)
+    {
+        _regionManager.RequestNavigate("ContentRegion", "InvoiceCreateView");
     }
 }

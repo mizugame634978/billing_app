@@ -63,6 +63,9 @@ Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)
    `AllScenarios` に `new Scenario("<kebab名>", Run<画面名>Scenario)` を1行足す。
    - 検証は「入力→操作(automation で実クリック等)→VM と表示の両方を assert」。
    - region/VM 結線は `ResolveView<TView, TViewModel>(rm, "<RegionName>")` で確認できる。
+   - **ユーザと同じ経路で操作する**。`SelectedIndex` 等をコードで直接セットすると、コントロールが
+     無効(IsEnabled=false)でも通ってしまい UX バグを見逃す(#0009 で実際に発生)。操作前に
+     対象が `IsEnabled` か、隠すべき要素が `Visibility != Visible` かも assert する。
 3. `pwsh -File scripts/ui-smoke.ps1 -Scenario <kebab名>` で exit 0 と before/after PNG を確認(目視も)。
    - これが「いじった画面だけ実行してデグレ確認」のやり方。
 - 画面が複数 region/ナビゲーションになったら、シナリオ側で対象画面へ遷移させてから操作する
