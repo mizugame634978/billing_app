@@ -35,6 +35,7 @@
 | 技術選定 | `docs/library-choices.md` | Prism採用理由・代替案・ライセンス注意 |
 | 起動ルール注意 | `docs/claude-code-settings-scope.md` | 設定は起動ディレクトリ直下からのみ読まれる |
 | 作業単位の記録 | `issues/NNNN-*.md` | 1機能=1issue。目的・スコープ・テスト・完了条件 |
+| ビジネス要望(未issue) | `requests/*.md` | ペルソナ起点の生の要望。着手時に `issues/` へ昇格(`requests/README.md`) |
 
 新セッションでは **まず `docs/` を読み、次に対象の `issues/` を読む**こと。
 コードをボトムアップに追うのは最後の手段。
