@@ -9,8 +9,8 @@
     </UserControl.Resources>
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="420" />
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="2*" />
         </Grid.ColumnDefinitions>
 
         <!-- 一覧(master) -->
@@ -26,10 +26,12 @@
                       SelectedItem="{Binding SelectedSummary}">
                 <ListView.View>
                     <GridView>
-                        <GridViewColumn Header="#" DisplayMemberBinding="{Binding Id}" Width="36" />
-                        <GridViewColumn Header="取引先" DisplayMemberBinding="{Binding CustomerName}" Width="100" />
-                        <GridViewColumn Header="発行日" DisplayMemberBinding="{Binding IssueDate}" Width="90" />
-                        <GridViewColumn Header="税込" DisplayMemberBinding="{Binding Total}" Width="70" />
+                        <GridViewColumn Header="#" DisplayMemberBinding="{Binding Id}" Width="32" />
+                        <GridViewColumn Header="取引先" DisplayMemberBinding="{Binding CustomerName}" Width="90" />
+                        <GridViewColumn Header="発行日" DisplayMemberBinding="{Binding IssueDate}" Width="84" />
+                        <GridViewColumn Header="税込" DisplayMemberBinding="{Binding Total}" Width="60" />
+                        <GridViewColumn Header="残高" DisplayMemberBinding="{Binding Balance}" Width="60" />
+                        <GridViewColumn Header="状態" DisplayMemberBinding="{Binding StatusLabel}" Width="64" />
                     </GridView>
                 </ListView.View>
             </ListView>

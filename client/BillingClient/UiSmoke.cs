@@ -47,6 +47,7 @@ internal static class UiSmoke
         new Scenario("invoice-create", RunInvoiceCreateScenario),
         new Scenario("invoice-create-error", RunInvoiceCreateErrorScenario),
         new Scenario("invoice-list", RunInvoiceListScenario),
+        new Scenario("payment", RunPaymentScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -302,8 +303,8 @@ internal static class UiSmoke
         // 一覧データを注入(サーバ非依存の desktop レーン。選択→取得の結線は単体テストで担保)。
         vm.SetSummariesForTesting(
         [
-            new InvoiceSummary { Id = 1, CustomerName = "スモーク商事", IssueDate = "2026-06-21", Total = 3300 },
-            new InvoiceSummary { Id = 2, CustomerName = "テスト工業", IssueDate = "2026-06-20", Total = 1100 },
+            new InvoiceSummary { Id = 1, CustomerName = "スモーク商事", IssueDate = "2026-06-21", Total = 3300, Balance = 3300, Status = "unpaid" },
+            new InvoiceSummary { Id = 2, CustomerName = "テスト工業", IssueDate = "2026-06-20", Total = 1100, Balance = 0, Status = "paid" },
         ]);
         Pump();
 
@@ -314,17 +315,7 @@ internal static class UiSmoke
         list.SelectedIndex = 0;
         Pump();
 
-        vm.SetDetailForTesting(new InvoiceDetailViewModel(
-            new InvoiceDto
-            {
-                Id = 1,
-                CustomerId = 9,
-                IssueDate = "2026-06-21",
-                Lines = [new InvoiceLineDetail { Description = "商品X", Quantity = 3, UnitPrice = 1000, TaxRate = 0.1, Amount = 3000 }],
-                Totals = new InvoiceTotalsDto { Subtotal = 3000, Tax = 300, Total = 3300 },
-                TaxBreakdown = [new TaxBreakdownDto { TaxRate = 0.1, Taxable = 3000, Tax = 300 }],
-            },
-            "スモーク商事"));
+        vm.SetDetailForTesting(SampleInvoice(), "スモーク商事");
         Pump();
 
         if (vm.SelectedDetail is null || vm.SelectedDetail.Totals.Total != 3300)
@@ -335,6 +326,62 @@ internal static class UiSmoke
             ?? throw new InvalidOperationException("InvoiceDetailView が描画されていない");
         _ = Named<TextBlock>(detailView, "DetailTotalText");  // 合計表示が存在する
     }
+
+    // --- シナリオ: 入金画面(#0018) ----------------------------------------
+
+    private static void RunPaymentScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "InvoiceListView");
+        Pump();
+
+        var view = ResolveView<InvoiceListView, InvoiceListViewModel>(regionManager, "ContentRegion");
+        var list = Named<ListView>(view, "InvoiceList");
+        var vm = (InvoiceListViewModel)view.DataContext;
+        Pump();
+
+        vm.SetSummariesForTesting(
+        [
+            new InvoiceSummary { Id = 1, CustomerName = "スモーク商事", IssueDate = "2026-06-21", Total = 3300, Balance = 3300, Status = "unpaid" },
+        ]);
+        Pump();
+        list.SelectedIndex = 0;
+        Pump();
+
+        // 未収の請求書を詳細に出す。
+        vm.SetDetailForTesting(SampleInvoice(), "スモーク商事");
+        Pump();
+
+        var detailView = FindVisualChild<InvoiceDetailView>(view)
+            ?? throw new InvalidOperationException("InvoiceDetailView が描画されていない");
+        var amountBox = Named<TextBox>(detailView, "AmountBox");
+        var registerButton = Named<Button>(detailView, "RegisterPaymentButton");
+        _ = Named<TextBlock>(detailView, "PaymentStatusText");  // 状態/残高表示がある
+
+        // 入金額未入力なら登録不可。
+        Pump();
+        if (registerButton.IsEnabled)
+            throw new InvalidOperationException("入金額未入力で登録ボタンが有効");
+
+        // 金額を入力すると登録が有効になる(コントロール→VM→CanExecute の UI 反映)。
+        amountBox.Text = "1000";
+        Pump();
+        if (!registerButton.IsEnabled)
+            throw new InvalidOperationException("入金額入力後も登録ボタンが無効");
+    }
+
+    /// <summary>スモーク用の未収サンプル請求書(税込3300・残高3300)。</summary>
+    private static InvoiceDto SampleInvoice() => new()
+    {
+        Id = 1,
+        CustomerId = 9,
+        IssueDate = "2026-06-21",
+        Lines = [new InvoiceLineDetail { Description = "商品X", Quantity = 3, UnitPrice = 1000, TaxRate = 0.1, Amount = 3000 }],
+        Totals = new InvoiceTotalsDto { Subtotal = 3000, Tax = 300, Total = 3300 },
+        TaxBreakdown = [new TaxBreakdownDto { TaxRate = 0.1, Taxable = 3000, Tax = 300 }],
+        Paid = 0,
+        Balance = 3300,
+        Status = "unpaid",
+    };
 
     // --- 共通ヘルパ -----------------------------------------------------------
 

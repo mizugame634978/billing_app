@@ -63,9 +63,27 @@ public sealed class InvoiceListViewModel : ViewModelBase
             async () =>
             {
                 var dto = await _api.GetInvoiceAsync(id);
-                SelectedDetail = new InvoiceDetailViewModel(dto, NameFor(dto.CustomerId));
+                SelectedDetail = BuildDetail(dto);
             },
             "請求書詳細の取得に失敗しました");
+
+    private InvoiceDetailViewModel BuildDetail(InvoiceDto dto)
+    {
+        var detail = new InvoiceDetailViewModel(_api, dto, NameFor(dto.CustomerId));
+        // 入金登録で残高/状態が変わったら、一覧の該当行も更新する。
+        detail.PaymentRegistered += OnPaymentRegistered;
+        return detail;
+    }
+
+    private void OnPaymentRegistered(InvoiceDto updated)
+    {
+        var row = Summaries.FirstOrDefault(s => s.Id == updated.Id);
+        if (row is not null)
+        {
+            row.Balance = updated.Balance;
+            row.Status = updated.Status;
+        }
+    }
 
     private InvoiceSummary ToSummary(InvoiceDto inv) => new()
     {
@@ -73,6 +91,8 @@ public sealed class InvoiceListViewModel : ViewModelBase
         CustomerName = NameFor(inv.CustomerId),
         IssueDate = inv.IssueDate,
         Total = inv.Totals.Total,
+        Balance = inv.Balance,
+        Status = inv.Status,
     };
 
     private string NameFor(int customerId) =>
@@ -85,5 +105,9 @@ public sealed class InvoiceListViewModel : ViewModelBase
         foreach (var s in summaries) Summaries.Add(s);
     }
 
-    public void SetDetailForTesting(InvoiceDetailViewModel detail) => SelectedDetail = detail;
+    public void SetDetailForTesting(InvoiceDto dto, string customerName)
+    {
+        _customerNames[dto.CustomerId] = customerName;
+        SelectedDetail = BuildDetail(dto);
+    }
 }

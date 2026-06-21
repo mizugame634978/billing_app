@@ -1,6 +1,6 @@
 # #0018 入金の WPF 画面(状態表示 + 入金登録)
 
-- status: open
+- status: done
 - created: 2026-06-21
 - 関連: #0014(入金消込 ドメイン/API は実装済み)、#0010(一覧・詳細)
 
@@ -27,6 +27,18 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - クライアント DTO に `paid`/`balance`/`status` を反映(`InvoiceDto`)。`InvoiceSummary` を通知型に
+    し `Balance`/`StatusLabel` を追加。状態コード→日本語は `PaymentStatus.Label`。
+  - `IBillingApi.AddPaymentAsync(invoiceId, amount, paidAt)`(応答=更新後の請求書)。
+  - `InvoiceDetailViewModel` を ViewModelBase 化し入金登録(金額/日付→登録、成功で残高・状態を更新、
+    `PaymentRegistered` イベントで一覧の該当行も更新)。一覧に「残高」「状態」列を追加。
+  - レイアウト調整: Shell を 900×420、一覧ペイン幅を確保して全列が見えるように。
+  - ui-smoke に `payment` シナリオ追加(詳細の状態/残高表示 + 入金額入力で登録ボタンが有効化)。
+    `invoice-list` シナリオも新シーム(SetDetailForTesting(dto,name))に追随。
+- 検証: VM テスト3件追加(登録不可条件 / 成功で残高・状態更新+クリア / 失敗でエラー)。
+  `pwsh -File scripts/check.ps1` 緑(client 21 / server 59)。`-Scenario payment` / `invoice-list` /
+  `invoice-create` の PNG をエージェントが目視確認。
+- commits: (マージコミット参照)
+- 補足: 入金登録の成功(残高減)を実サーバで通す end-to-end はスモーク対象外(VM テストで担保)。

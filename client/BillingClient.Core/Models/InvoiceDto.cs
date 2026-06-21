@@ -9,6 +9,10 @@ public class InvoiceDto
     public List<InvoiceLineDetail> Lines { get; set; } = [];
     public InvoiceTotalsDto Totals { get; set; } = new();
     public List<TaxBreakdownDto> TaxBreakdown { get; set; } = [];
+    // 入金状況(#0014)
+    public int Paid { get; set; }
+    public int Balance { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 
 public class InvoiceLineDetail
