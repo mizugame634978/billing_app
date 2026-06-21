@@ -40,7 +40,7 @@ public sealed class InvoiceLineEntry : BindableBase
     public int Amount => Quantity * UnitPrice;
 }
 
-public sealed class InvoiceCreateViewModel : BindableBase
+public sealed class InvoiceCreateViewModel : ViewModelBase
 {
     private readonly IBillingApi _api;
     private List<CustomerDto> _customers = [];
@@ -121,16 +121,10 @@ public sealed class InvoiceCreateViewModel : BindableBase
     public DelegateCommand<InvoiceLineEntry> RemoveLineCommand { get; }
     public DelegateCommand CreateInvoiceCommand { get; }
 
-    public async Task LoadCustomersAsync()
-    {
-        try
-        {
-            Customers = await _api.GetCustomersAsync();
-        }
-        catch
-        {
-        }
-    }
+    public Task LoadCustomersAsync() =>
+        RunGuardedAsync(
+            async () => Customers = await _api.GetCustomersAsync(),
+            "取引先の取得に失敗しました");
 
     private bool CanAddLine() => HasSelectedCustomer;
 
@@ -168,30 +162,27 @@ public sealed class InvoiceCreateViewModel : BindableBase
         if (SelectedCustomer is null || LineCount == 0)
             return;
 
-        IsCreating = true;
-        try
+        var request = new InvoiceCreateRequest
         {
-            var request = new InvoiceCreateRequest
+            CustomerId = SelectedCustomer.Id,
+            IssueDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            Lines = Lines.Select(l => new InvoiceLineRequest
             {
-                CustomerId = SelectedCustomer.Id,
-                IssueDate = DateTime.Now.ToString("yyyy-MM-dd"),
-                Lines = Lines.Select(l => new InvoiceLineRequest
-                {
-                    Description = l.Description,
-                    Quantity = l.Quantity,
-                    UnitPrice = l.UnitPrice,
-                    TaxRate = l.TaxRate,
-                }).ToList(),
-            };
-            LastInvoice = await _api.CreateInvoiceAsync(request);
-            HasCreated = true;
-        }
-        catch
-        {
-        }
-        finally
-        {
-            IsCreating = false;
-        }
+                Description = l.Description,
+                Quantity = l.Quantity,
+                UnitPrice = l.UnitPrice,
+                TaxRate = l.TaxRate,
+            }).ToList(),
+        };
+
+        IsCreating = true;
+        await RunGuardedAsync(
+            async () =>
+            {
+                LastInvoice = await _api.CreateInvoiceAsync(request);
+                HasCreated = true;
+            },
+            "請求書の作成に失敗しました");
+        IsCreating = false;
     }
 }

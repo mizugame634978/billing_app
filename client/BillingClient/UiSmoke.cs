@@ -45,6 +45,7 @@ internal static class UiSmoke
     {
         new Scenario("new-line-item", RunNewLineItemScenario),
         new Scenario("invoice-create", RunInvoiceCreateScenario),
+        new Scenario("invoice-create-error", RunInvoiceCreateErrorScenario),
         new Scenario("invoice-list", RunInvoiceListScenario),
     };
 
@@ -163,7 +164,6 @@ internal static class UiSmoke
         Pump();
 
         var view = ResolveView<InvoiceCreateView, InvoiceCreateViewModel>(regionManager, "ContentRegion");
-        var loadButton = Named<Button>(view, "LoadButton");
         var customerCombo = Named<ComboBox>(view, "CustomerCombo");
         var addLineButton = Named<Button>(view, "AddLineButton");
         var createButton = Named<Button>(view, "CreateButton");
@@ -195,11 +195,8 @@ internal static class UiSmoke
         ]);
         Pump();
 
-        // Load ボタンを押して取得シミュレート(VM の Customers は上書きされるが UI 操作として記録)
-        Invoke(loadButton);
-        Pump();
-
-        // ComboBox で選択
+        // ComboBox で選択(取引先取得は API 依存のため、このシナリオではシーム注入で代替。
+        // Load ボタン押下→失敗→エラー表示の検証は invoice-create-error シナリオで行う)
         customerCombo.SelectedIndex = 0;
         Pump();
 
@@ -256,6 +253,36 @@ internal static class UiSmoke
         var comboText = customerCombo.Text;
         if (!comboText.Contains("スモークテストA"))
             throw new InvalidOperationException($"ComboBox 表示期待 'スモークテストA' だが '{comboText}'");
+    }
+
+    // --- シナリオ: API 失敗のエラー表示(#0012) -----------------------------
+    // 前提: スモークはサーバ未起動の desktop レーン。取引先読込が失敗し、エラーが画面に出ることを見る。
+
+    private static void RunInvoiceCreateErrorScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "InvoiceCreateView");
+        Pump();
+
+        var view = ResolveView<InvoiceCreateView, InvoiceCreateViewModel>(regionManager, "ContentRegion");
+        var loadButton = Named<Button>(view, "LoadButton");
+        var errorBorder = Named<FrameworkElement>(view, "ErrorBorder");
+        var errorText = Named<TextBlock>(view, "ErrorText");
+        var vm = (InvoiceCreateViewModel)view.DataContext;
+
+        // 初期はエラー非表示。
+        if (vm.HasError || errorBorder.Visibility == Visibility.Visible)
+            throw new InvalidOperationException("初期状態でエラーが表示されている");
+
+        // 取引先読込を実クリック → サーバ未起動なので失敗し、エラーが表示されるはず。
+        Invoke(loadButton);
+        PumpUntil(() => vm.HasError);
+
+        if (!vm.HasError)
+            throw new InvalidOperationException("API 失敗なのにエラー状態にならない(無言握り潰しの疑い)");
+        if (errorBorder.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("HasError なのにエラー表示が出ていない");
+        if (string.IsNullOrWhiteSpace(errorText.Text))
+            throw new InvalidOperationException("エラーメッセージが空");
     }
 
 
@@ -360,6 +387,17 @@ internal static class UiSmoke
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background,
             new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
+    }
+
+    /// <summary>条件が満たされるまでディスパッチャを回す(非同期 API の継続が UI スレッドに戻るのを待つ)。</summary>
+    private static void PumpUntil(Func<bool> condition, int timeoutMs = 5000)
+    {
+        var deadline = Environment.TickCount + timeoutMs;
+        while (!condition() && Environment.TickCount < deadline)
+        {
+            Pump();
+            System.Threading.Thread.Sleep(20);
+        }
     }
 
     /// <summary>Shell の視覚ツリーをオフスクリーンで PNG に焼く(画面表示の有無に依存しない)。</summary>

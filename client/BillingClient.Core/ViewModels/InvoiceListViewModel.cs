@@ -10,7 +10,7 @@ namespace BillingClient.Core.ViewModels;
 /// 請求書の一覧 + 選択された1件の詳細(master-detail)。一覧は取引先名を解決して要約表示し、
 /// 行を選ぶと詳細をサーバから取得する。ロジックは UI 非依存で、IBillingApi をモックしてテストする。
 /// </summary>
-public sealed class InvoiceListViewModel : BindableBase
+public sealed class InvoiceListViewModel : ViewModelBase
 {
     private readonly IBillingApi _api;
     private Dictionary<int, string> _customerNames = new();
@@ -45,34 +45,27 @@ public sealed class InvoiceListViewModel : BindableBase
 
     public DelegateCommand LoadCommand { get; }
 
-    public async Task LoadAsync()
-    {
-        try
-        {
-            var customers = await _api.GetCustomersAsync();
-            _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
-            var invoices = await _api.ListInvoicesAsync();
-            Summaries.Clear();
-            foreach (var inv in invoices)
-                Summaries.Add(ToSummary(inv));
-        }
-        catch
-        {
-            // 通信失敗時は一覧を空のままにする(エラー表示は別 issue)。
-        }
-    }
+    public Task LoadAsync() =>
+        RunGuardedAsync(
+            async () =>
+            {
+                var customers = await _api.GetCustomersAsync();
+                _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
+                var invoices = await _api.ListInvoicesAsync();
+                Summaries.Clear();
+                foreach (var inv in invoices)
+                    Summaries.Add(ToSummary(inv));
+            },
+            "請求書一覧の取得に失敗しました");
 
-    public async Task LoadDetailAsync(int id)
-    {
-        try
-        {
-            var dto = await _api.GetInvoiceAsync(id);
-            SelectedDetail = new InvoiceDetailViewModel(dto, NameFor(dto.CustomerId));
-        }
-        catch
-        {
-        }
-    }
+    public Task LoadDetailAsync(int id) =>
+        RunGuardedAsync(
+            async () =>
+            {
+                var dto = await _api.GetInvoiceAsync(id);
+                SelectedDetail = new InvoiceDetailViewModel(dto, NameFor(dto.CustomerId));
+            },
+            "請求書詳細の取得に失敗しました");
 
     private InvoiceSummary ToSummary(InvoiceDto inv) => new()
     {

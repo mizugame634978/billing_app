@@ -1,3 +1,4 @@
+using System.Net.Http;
 using BillingClient.Core.Models;
 using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
@@ -62,5 +63,26 @@ public class InvoiceListViewModelTests
         Assert.Equal(10, vm.SelectedDetail!.Id);
         Assert.Equal(3300, vm.SelectedDetail.Totals.Total);
         Assert.Single(vm.SelectedDetail.Lines);
+    }
+
+    [Fact]
+    public async Task Load_failure_sets_error_then_clears_on_success()
+    {
+        _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(
+            new HttpRequestException("接続できない")));
+
+        var vm = new InvoiceListViewModel(_api);
+        await vm.LoadAsync();
+
+        Assert.True(vm.HasError);
+        Assert.False(string.IsNullOrEmpty(vm.ErrorMessage));
+
+        // 成功する読込をすると、エラーはクリアされる。
+        _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>()));
+        _api.ListInvoicesAsync().Returns(Task.FromResult(new List<InvoiceDto>()));
+        await vm.LoadAsync();
+
+        Assert.False(vm.HasError);
+        Assert.Equal(string.Empty, vm.ErrorMessage);
     }
 }

@@ -1,6 +1,6 @@
 # #0012 API 失敗を無言にせずエラー表示する
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -26,6 +26,15 @@ HTTP エラー時に**ユーザに何も伝わらない**(一覧が空・作成�
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-21
 - 要点:
-- commits:
+  - `ViewModelBase`(Core)に共通エラー状態 `ErrorMessage`/`HasError` と `RunGuardedAsync`
+    (実行前にクリア→失敗を捕捉)を追加。接続不可と HTTP ステータス異常を区別したメッセージ。
+  - `InvoiceCreateViewModel` / `InvoiceListViewModel` の無言 `catch {}` を全て `RunGuardedAsync` に置換。
+  - 両 View に赤いエラー表示領域(`HasError` で表示制御、`ErrorMessage` を表示)。
+  - ui-smoke に `invoice-create-error` シナリオを追加(取引先読込を実行→サーバ未起動で失敗→
+    エラー表示を assert)。
+- 検証: VM テスト3件追加(Create/List の失敗で HasError、成功でクリア)。`pwsh -File scripts/check.ps1`
+  緑(client 17 / server 55)。`-Scenario invoice-create-error` の PNG をエージェントが目視確認
+  (「取引先の取得に失敗しました: サーバエラー (HTTP 502)」表示)。invoice-create / invoice-list も緑。
+- commits: (マージコミット参照)

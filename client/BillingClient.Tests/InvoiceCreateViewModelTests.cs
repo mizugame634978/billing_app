@@ -1,3 +1,4 @@
+using System.Net.Http;
 using BillingClient.Core.Models;
 using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
@@ -119,5 +120,37 @@ public class InvoiceCreateViewModelTests
         Assert.True(vm.HasCreated);
         Assert.NotNull(vm.LastInvoice);
         Assert.Equal(99, vm.LastInvoice.Id);
+    }
+
+    [Fact]
+    public async Task LoadCustomers_failure_sets_error()
+    {
+        _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(
+            new HttpRequestException("接続できない")));
+
+        var vm = new InvoiceCreateViewModel(_api);
+        await vm.LoadCustomersAsync();
+
+        Assert.True(vm.HasError);
+        Assert.Contains("取引先", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task CreateInvoice_failure_sets_error()
+    {
+        _api.CreateInvoiceAsync(Arg.Any<InvoiceCreateRequest>())
+            .Returns(Task.FromException<InvoiceCreateResponse>(new HttpRequestException("失敗")));
+
+        var vm = new InvoiceCreateViewModel(_api);
+        vm.SelectedCustomer = new CustomerDto { Id = 1, Name = "テスト" };
+        vm.AddLineCommand.Execute();
+        vm.Lines[0].Quantity = 1;
+        vm.Lines[0].UnitPrice = 100;
+
+        vm.CreateInvoiceCommand.Execute();
+        await Task.Delay(50);
+
+        Assert.True(vm.HasError);
+        Assert.False(vm.HasCreated);
     }
 }
