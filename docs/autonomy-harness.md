@@ -35,17 +35,20 @@
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
 - スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
 
-### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006 / #0007
+### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006 / #0007 / #0008
 WPF の起動＋操作の健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
-- 仕組み: 環境変数 `BILLING_UI_SMOKE`(after の出力 PNG パス)を付けて WPF を実起動 → 実際の Prism
-  起動パス(App → CreateShell → region 流し込み → Shell 表示)を通す → 操作シナリオ(入力→『追加』を
-  UI Automation で実クリック)を流し込み、操作前後を `RenderTargetBitmap` で PNG に焼き、結線
-  (region/VM・コントロール↔VM・Command・CanExecute)を assert して `exit 0` で自動終了する。
+- 仕組み: 環境変数 `BILLING_UI_SMOKE`(成果物ディレクトリ)を付けて WPF を実起動 → 実際の Prism
+  起動パス(App → CreateShell → region 流し込み → Shell 表示)を通す → 画面の操作シナリオ(入力→
+  ボタンを UI Automation で実クリック)を流し込み、操作前後を `RenderTargetBitmap` で PNG に焼き、
+  結線(region/VM・コントロール↔VM・Command・CanExecute)を assert して `exit 0` で自動終了する。
   ハング防止のフォールバックタイマーで**必ず終わる**。
-- エージェントの確認方法: `pwsh -File scripts/ui-smoke.ps1` の exit code(機械判定)＋ 生成された
-  `artifacts/shell-before.png` / `artifacts/shell-after.png` を Read して目視確認(視覚判定)。
-  手順は **プロジェクト専用 skill `ui-smoke`**(`.claude/skills/ui-smoke/`)に固めてある(毎回ゼロから
-  考えない)。
+- シナリオ選択(#0008): シナリオは `UiSmoke.AllScenarios` で一元管理。`-Scenario <name>` で1つだけ
+  実行できる。**運用方針**: 画面を足したらシナリオを1件足し、いじった画面は `-Scenario` で
+  その画面だけ回してデグレ確認する(全実行は重い)。マージ前は引数なしで全実行。
+- エージェントの確認方法: `pwsh -File scripts/ui-smoke.ps1 [-Scenario <name>]` の exit code(機械判定)
+  ＋ 生成された `artifacts/<scenario>-before.png` / `artifacts/<scenario>-after.png` を Read して
+  目視確認(視覚判定)。手順は **プロジェクト専用 skill `ui-smoke`**(`.claude/skills/ui-smoke/`)に
+  固めてある(毎回ゼロから考えない)。
 - 効果の実証: ビルドが通る実行時バグを2件捕捉 —(#0006)`Run.Text` の既定 TwoWay が読み取り専用
   `Amount` に書けず例外、(#0007)`Amount` が PropertyChanged を出さず操作後も表示が更新されない。
   どちらも `dotnet build` / VM 単体テストでは拾えず、UI スモークで検出・修正した。
