@@ -36,7 +36,7 @@ Prism を使う理由・region/navigation の利点は `docs/library-choices.md`
 
 ## 機能ロードマップ(issue 化して順次。1機能=1issue)
 - [x] #0001 ハーネス bootstrap(サーバ smoke + Core/Tests smoke + 統一チェック緑)
-- [ ] #0002 WPF + Prism シェル(PrismApplication / DI / region 1つ / 起動確認)
+- [x] #0002 WPF + Prism シェル(PrismApplication / DI / region 1つ / 起動確認)
 - [ ] #0003 請求書ドメイン+API(取引先・請求書・明細・合計、SQLite 永続化)
 - [ ] #0004 CSV 取込(明細または取引先の一括インポート、検証・エラー行報告)
 - [ ] (以降) 入金消込 / 請求書PDF or 帳票 / 期間集計 / 認証 など

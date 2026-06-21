@@ -1,0 +1,10 @@
+<Window x:Class="BillingClient.Views.Shell"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:prism="http://prismlibrary.com/"
+        Title="billing_app" Height="320" Width="480">
+    <!-- Shell は中身を知らない。region に登録された View が表示される(疎結合) -->
+    <Grid>
+        <ContentControl prism:RegionManager.RegionName="ContentRegion" />
+    </Grid>
+</Window>
