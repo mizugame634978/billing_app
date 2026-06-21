@@ -1,6 +1,6 @@
 # #0020 請求書印刷の画面導線(印刷ボタン)
 
-- status: open
+- status: done
 - created: 2026-06-21
 - 関連: #0015(印刷用 HTML `GET /invoices/{id}/print` は実装済み)、#0010(詳細画面)
 
@@ -27,6 +27,15 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - `IUrlLauncher`(Core, URL を開く副作用の抽象)+ `BrowserUrlLauncher`(WPF, `Process.Start` で
+    既定ブラウザ)。DI 登録。
+  - `IBillingApi.BuildInvoicePrintUrl(id)`(HttpBillingApi が BaseAddress + パスで絶対 URL を組立)。
+  - `InvoiceDetailViewModel.PrintCommand` が `_launcher.Open(_api.BuildInvoicePrintUrl(Id))` を呼ぶ。
+    詳細ヘッダに「印刷」ボタン追加。`InvoiceListViewModel` は launcher を受け取り detail に渡す。
+  - ui-smoke(invoice-list)で印刷ボタンの存在を assert(実クリックはブラウザを開くので押さない)。
+- 検証: VM テスト(印刷で正しい URL を launcher に渡す)+ `BuildInvoicePrintUrl` の URL 組立テスト。
+  `pwsh -File scripts/check.ps1` 緑(client 26 / server 59)。`-Scenario invoice-list` の PNG を目視
+  (詳細に「印刷」ボタン)。
+- commits: (マージコミット参照)

@@ -11,20 +11,23 @@ namespace BillingClient.Core.ViewModels;
 public sealed class InvoiceDetailViewModel : ViewModelBase
 {
     private readonly IBillingApi _api;
+    private readonly IUrlLauncher _launcher;
     private InvoiceDto _invoice;
 
     /// <summary>入金登録に成功したとき、更新後の請求書を通知する(一覧の行更新用)。</summary>
     public event Action<InvoiceDto>? PaymentRegistered;
 
-    public InvoiceDetailViewModel(IBillingApi api, InvoiceDto invoice, string customerName)
+    public InvoiceDetailViewModel(IBillingApi api, IUrlLauncher launcher, InvoiceDto invoice, string customerName)
     {
         _api = api;
+        _launcher = launcher;
         _invoice = invoice;
         CustomerName = customerName;
         PaidAtInput = DateTime.Now.ToString("yyyy-MM-dd");
         RegisterPaymentCommand = new DelegateCommand(OnRegisterPayment, CanRegisterPayment)
             .ObservesProperty(() => AmountInput)
             .ObservesProperty(() => IsRegistering);
+        PrintCommand = new DelegateCommand(OnPrint);
     }
 
     public string CustomerName { get; }
@@ -62,6 +65,9 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
     }
 
     public DelegateCommand RegisterPaymentCommand { get; }
+    public DelegateCommand PrintCommand { get; }
+
+    private void OnPrint() => _launcher.Open(_api.BuildInvoicePrintUrl(Id));
 
     private bool CanRegisterPayment() => AmountInput > 0 && !IsRegistering;
 

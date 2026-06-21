@@ -10,6 +10,7 @@ namespace BillingClient.Tests;
 public class InvoiceDetailViewModelTests
 {
     private readonly IBillingApi _api = Substitute.For<IBillingApi>();
+    private readonly IUrlLauncher _launcher = Substitute.For<IUrlLauncher>();
 
     private static InvoiceDto Unpaid() => new()
     {
@@ -25,7 +26,7 @@ public class InvoiceDetailViewModelTests
     [Fact]
     public void Register_disabled_when_amount_not_positive()
     {
-        var vm = new InvoiceDetailViewModel(_api, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
         Assert.False(vm.RegisterPaymentCommand.CanExecute());
 
         vm.AmountInput = 1000;
@@ -46,7 +47,7 @@ public class InvoiceDetailViewModelTests
             Status = "partial",
         }));
 
-        var vm = new InvoiceDetailViewModel(_api, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
         vm.AmountInput = 1000;
 
         InvoiceDto? notified = null;
@@ -64,12 +65,23 @@ public class InvoiceDetailViewModelTests
     }
 
     [Fact]
+    public void Print_opens_invoice_print_url()
+    {
+        _api.BuildInvoicePrintUrl(7).Returns("http://127.0.0.1:8000/invoices/7/print");
+
+        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
+        vm.PrintCommand.Execute();
+
+        _launcher.Received(1).Open("http://127.0.0.1:8000/invoices/7/print");
+    }
+
+    [Fact]
     public async Task Register_failure_sets_error()
     {
         _api.AddPaymentAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>())
             .Returns(Task.FromException<InvoiceDto>(new HttpRequestException("失敗")));
 
-        var vm = new InvoiceDetailViewModel(_api, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
         vm.AmountInput = 1000;
         vm.RegisterPaymentCommand.Execute();
         await Task.Delay(50);

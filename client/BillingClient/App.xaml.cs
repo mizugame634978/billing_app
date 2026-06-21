@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Windows;
 using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
+using BillingClient.Services;
 using BillingClient.Views;
 using Prism.DryIoc;
 using Prism.Ioc;
@@ -24,6 +25,7 @@ public partial class App : PrismApplication
     {
         containerRegistry.RegisterSingleton<HttpClient>(() => new HttpClient { BaseAddress = new Uri("http://127.0.0.1:8000") });
         containerRegistry.RegisterSingleton<IBillingApi, HttpBillingApi>();
+        containerRegistry.RegisterSingleton<IUrlLauncher, BrowserUrlLauncher>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();
         containerRegistry.RegisterForNavigation<InvoiceCreateView>();
         containerRegistry.RegisterForNavigation<InvoiceListView>();

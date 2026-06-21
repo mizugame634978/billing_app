@@ -10,6 +10,7 @@ namespace BillingClient.Tests;
 public class InvoiceListViewModelTests
 {
     private readonly IBillingApi _api = Substitute.For<IBillingApi>();
+    private readonly IUrlLauncher _launcher = Substitute.For<IUrlLauncher>();
 
     private static InvoiceDto Invoice(int id, int customerId, int total) => new()
     {
@@ -33,7 +34,7 @@ public class InvoiceListViewModelTests
             Invoice(11, customerId: 2, total: 1100),
         }));
 
-        var vm = new InvoiceListViewModel(_api);
+        var vm = new InvoiceListViewModel(_api, _launcher);
         await vm.LoadAsync();
 
         Assert.Equal(2, vm.Summaries.Count);
@@ -54,7 +55,7 @@ public class InvoiceListViewModelTests
             Totals = new InvoiceTotalsDto { Subtotal = 3000, Tax = 300, Total = 3300 },
         }));
 
-        var vm = new InvoiceListViewModel(_api);
+        var vm = new InvoiceListViewModel(_api, _launcher);
         vm.SelectedSummary = new InvoiceSummary { Id = 10, CustomerName = "あ商事" };
         await Task.Delay(50);  // SelectedSummary は詳細を fire-and-forget で読む
 
@@ -71,7 +72,7 @@ public class InvoiceListViewModelTests
         _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(
             new HttpRequestException("接続できない")));
 
-        var vm = new InvoiceListViewModel(_api);
+        var vm = new InvoiceListViewModel(_api, _launcher);
         await vm.LoadAsync();
 
         Assert.True(vm.HasError);
