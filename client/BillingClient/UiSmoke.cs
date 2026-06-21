@@ -326,6 +326,8 @@ internal static class UiSmoke
         var detailView = FindVisualChild<InvoiceDetailView>(view)
             ?? throw new InvalidOperationException("InvoiceDetailView が描画されていない");
         _ = Named<TextBlock>(detailView, "DetailTotalText");  // 合計表示が存在する
+        // 印刷ボタンが存在する(#0020)。実クリックはブラウザを開くのでスモークでは押さない。
+        _ = Named<Button>(detailView, "PrintButton");
     }
 
     // --- シナリオ: 入金画面(#0018) ----------------------------------------

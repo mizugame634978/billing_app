@@ -7,9 +7,12 @@
     <!-- DataContext は親(InvoiceListView)が SelectedDetail を流し込む。AutoWireViewModel は付けない。 -->
     <ScrollViewer>
         <StackPanel Margin="8">
-            <TextBlock FontWeight="Bold" FontSize="14">
-                <Run Text="請求書 #" /><Run x:Name="DetailIdRun" Text="{Binding Id, Mode=OneWay}" />
-            </TextBlock>
+            <DockPanel>
+                <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="印刷" Command="{Binding PrintCommand}" Padding="10,2" />
+                <TextBlock FontWeight="Bold" FontSize="14" VerticalAlignment="Center">
+                    <Run Text="請求書 #" /><Run x:Name="DetailIdRun" Text="{Binding Id, Mode=OneWay}" />
+                </TextBlock>
+            </DockPanel>
             <TextBlock>
                 <Run Text="取引先: " /><Run Text="{Binding CustomerName, Mode=OneWay}" />
             </TextBlock>
