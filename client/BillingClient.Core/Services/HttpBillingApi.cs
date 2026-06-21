@@ -3,17 +3,24 @@ using BillingClient.Core.Models;
 
 namespace BillingClient.Core.Services;
 
+/// <summary>IBillingApi の HTTP 実装。snake_case 変換は BillingJson.Options に集約。</summary>
 public sealed class HttpBillingApi(HttpClient http) : IBillingApi
 {
-    public async Task<List<CustomerDto>> GetCustomersAsync()
-    {
-        return await http.GetFromJsonAsync<List<CustomerDto>>("/customers") ?? [];
-    }
+    public async Task<List<CustomerDto>> GetCustomersAsync() =>
+        await http.GetFromJsonAsync<List<CustomerDto>>("/customers", BillingJson.Options) ?? [];
 
-    public Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request) =>
-        http.PostAsJsonAsync("/invoices", request)
-            .ContinueWith(t => t.Result.EnsureSuccessStatusCode())
-            .ContinueWith(t => t.Result.Content.ReadFromJsonAsync<InvoiceCreateResponse>())
-            .Unwrap()
-            .ContinueWith(t => t.Result ?? throw new InvalidOperationException("Empty response"));
+    public async Task<List<InvoiceDto>> ListInvoicesAsync() =>
+        await http.GetFromJsonAsync<List<InvoiceDto>>("/invoices", BillingJson.Options) ?? [];
+
+    public async Task<InvoiceDto> GetInvoiceAsync(int id) =>
+        await http.GetFromJsonAsync<InvoiceDto>($"/invoices/{id}", BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+
+    public async Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request)
+    {
+        var res = await http.PostAsJsonAsync("/invoices", request, BillingJson.Options);
+        res.EnsureSuccessStatusCode();
+        return await res.Content.ReadFromJsonAsync<InvoiceCreateResponse>(BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+    }
 }

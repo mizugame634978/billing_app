@@ -45,6 +45,7 @@ internal static class UiSmoke
     {
         new Scenario("new-line-item", RunNewLineItemScenario),
         new Scenario("invoice-create", RunInvoiceCreateScenario),
+        new Scenario("invoice-list", RunInvoiceListScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -258,7 +259,71 @@ internal static class UiSmoke
     }
 
 
+    // --- シナリオ: 請求書一覧・詳細画面(#0010) -----------------------------
+
+    private static void RunInvoiceListScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "InvoiceListView");
+        Pump();
+
+        var view = ResolveView<InvoiceListView, InvoiceListViewModel>(regionManager, "ContentRegion");
+        var loadButton = Named<Button>(view, "LoadButton");
+        var list = Named<ListView>(view, "InvoiceList");
+        var vm = (InvoiceListViewModel)view.DataContext;
+        Pump();
+
+        // 一覧データを注入(サーバ非依存の desktop レーン。選択→取得の結線は単体テストで担保)。
+        vm.SetSummariesForTesting(
+        [
+            new InvoiceSummary { Id = 1, CustomerName = "スモーク商事", IssueDate = "2026-06-21", Total = 3300 },
+            new InvoiceSummary { Id = 2, CustomerName = "テスト工業", IssueDate = "2026-06-20", Total = 1100 },
+        ]);
+        Pump();
+
+        if (list.Items.Count != 2)
+            throw new InvalidOperationException($"一覧の行数 期待 2 だが {list.Items.Count}");
+
+        // 1件選択 → 詳細を注入し、master-detail がレンダリングされることを確認。
+        list.SelectedIndex = 0;
+        Pump();
+
+        vm.SetDetailForTesting(new InvoiceDetailViewModel(
+            new InvoiceDto
+            {
+                Id = 1,
+                CustomerId = 9,
+                IssueDate = "2026-06-21",
+                Lines = [new InvoiceLineDetail { Description = "商品X", Quantity = 3, UnitPrice = 1000, TaxRate = 0.1, Amount = 3000 }],
+                Totals = new InvoiceTotalsDto { Subtotal = 3000, Tax = 300, Total = 3300 },
+                TaxBreakdown = [new TaxBreakdownDto { TaxRate = 0.1, Taxable = 3000, Tax = 300 }],
+            },
+            "スモーク商事"));
+        Pump();
+
+        if (vm.SelectedDetail is null || vm.SelectedDetail.Totals.Total != 3300)
+            throw new InvalidOperationException("詳細 VM が想定どおりに設定されていない");
+
+        // 詳細 View が実際に視覚ツリーに現れているか(master-detail のテンプレート結線)。
+        var detailView = FindVisualChild<InvoiceDetailView>(view)
+            ?? throw new InvalidOperationException("InvoiceDetailView が描画されていない");
+        _ = Named<TextBlock>(detailView, "DetailTotalText");  // 合計表示が存在する
+    }
+
     // --- 共通ヘルパ -----------------------------------------------------------
+
+    /// <summary>視覚ツリーを深さ優先で辿って最初の T を返す(DataTemplate 内の要素探索用)。</summary>
+    private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T hit) return hit;
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null) return nested;
+        }
+        return null;
+    }
 
     /// <summary>region に期待の View が載り、その DataContext が期待の VM か(疎結合配線の健全性)。</summary>
     private static TView ResolveView<TView, TViewModel>(IRegionManager regionManager, string regionName)

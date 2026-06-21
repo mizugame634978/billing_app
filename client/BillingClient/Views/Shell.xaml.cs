@@ -18,4 +18,9 @@ public partial class Shell : Window
     {
         _regionManager.RequestNavigate("ContentRegion", "InvoiceCreateView");
     }
+
+    private void OnNavigateList(object sender, RoutedEventArgs e)
+    {
+        _regionManager.RequestNavigate("ContentRegion", "InvoiceListView");
+    }
 }
