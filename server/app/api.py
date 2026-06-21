@@ -8,9 +8,11 @@ route 定義順の罠に注意: FastAPI は登録順にマッチするため、�
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from app import repository
+from app.render import render_invoice_html
 from app.db import default_db_path
 from app.domain import (
     TAX_STANDARD,
@@ -225,6 +227,20 @@ def get_invoice(invoice_id: int, db: str = Depends(get_db_path)) -> InvoiceOut:
     if invoice is None:
         raise HTTPException(status_code=404, detail="請求書が見つからない")
     return _invoice_out(invoice, repository.list_payments_for_invoice(db, invoice_id))
+
+
+@router.get("/invoices/{invoice_id}/print", response_class=HTMLResponse)
+def print_invoice(invoice_id: int, db: str = Depends(get_db_path)) -> HTMLResponse:
+    invoice = repository.get_invoice(db, invoice_id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="請求書が見つからない")
+    issuer = repository.get_issuer(db)
+    if issuer is None:
+        # 適格請求書には発行者(登録番号)が必須。未設定なら印刷させない。
+        raise HTTPException(status_code=400, detail="発行者情報が未設定(/issuer を先に設定)")
+    customer = repository.get_customer(db, invoice.customer_id)
+    customer_name = customer.name if customer else f"#{invoice.customer_id}"
+    return HTMLResponse(content=render_invoice_html(invoice, issuer, customer_name))
 
 
 @router.post("/invoices/{invoice_id}/payments", response_model=InvoiceOut, status_code=201)
