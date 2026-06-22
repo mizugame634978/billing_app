@@ -14,4 +14,7 @@ public interface IBillingApi
 
     /// <summary>請求書の印刷用 HTML の絶対 URL を組み立てる(ブラウザで開く用、#0020)。</summary>
     string BuildInvoicePrintUrl(int invoiceId);
+
+    /// <summary>明細 CSV を取り込み請求書を作る(#0023)。エラー行があれば作らず Errors を返す。</summary>
+    Task<InvoiceImportResult> ImportInvoiceAsync(int customerId, string issueDate, byte[] csv);
 }

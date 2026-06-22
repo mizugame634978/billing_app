@@ -49,6 +49,7 @@ internal static class UiSmoke
         new Scenario("invoice-list", RunInvoiceListScenario),
         new Scenario("payment", RunPaymentScenario),
         new Scenario("monthly-report", RunMonthlyReportScenario),
+        new Scenario("csv-import", RunCsvImportScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -403,6 +404,44 @@ internal static class UiSmoke
 
         if (reportList.Items.Count != 2)
             throw new InvalidOperationException($"月別行数 期待 2 だが {reportList.Items.Count}");
+    }
+
+    // --- シナリオ: CSV 取込画面(#0023) ------------------------------------
+
+    private static void RunCsvImportScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "CsvImportView");
+        Pump();
+
+        var view = ResolveView<CsvImportView, CsvImportViewModel>(regionManager, "ContentRegion");
+        var pickButton = Named<Button>(view, "PickFileButton");
+        var importButton = Named<Button>(view, "ImportButton");
+        var rowErrorList = Named<ItemsControl>(view, "RowErrorList");
+        var vm = (CsvImportViewModel)view.DataContext;
+        Pump();
+
+        // 初期は取込不可(取引先・ファイル未選択)。
+        if (importButton.IsEnabled)
+            throw new InvalidOperationException("初期状態で取込ボタンが有効");
+
+        // 取引先選択 + ファイル選択(シーム)→ 取込が有効化。
+        vm.SetCustomersForTesting([new CustomerDto { Id = 1, Name = "スモーク商事" }]);
+        vm.SelectedCustomer = vm.Customers[0];
+        vm.SetPickedFileForTesting("sample.csv", new byte[] { 1, 2, 3 });
+        Pump();
+        if (!importButton.IsEnabled)
+            throw new InvalidOperationException("取引先+ファイル選択後も取込ボタンが無効");
+        _ = pickButton;  // 参照(ボタン存在確認)
+
+        // 行番号付きエラー表示(取込の核)をシームで描画して確認。
+        vm.SetRowErrorsForTesting(
+        [
+            new CsvImportError { Row = 3, Message = "description は必須です" },
+            new CsvImportError { Row = 5, Message = "未対応の税率: 0.05" },
+        ]);
+        Pump();
+        if (!vm.HasRowErrors || rowErrorList.Items.Count != 2)
+            throw new InvalidOperationException("エラー行一覧が表示されていない");
     }
 
     /// <summary>スモーク用の未収サンプル請求書(税込3300・残高3300)。</summary>

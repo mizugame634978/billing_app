@@ -1,6 +1,6 @@
 # #0023 CSV 取込のクライアント UI(ファイル選択)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - 関連: #0004(`POST /invoices/import` 実装済み)、#0009(取引先選択の流用)
 
@@ -33,6 +33,15 @@
 - (任意)#0021 結合スモークに CSV 取込フローを1本追加すると実サーバ往復まで担保できる。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - `IFilePicker`(Core, `PickCsv()→PickedFile?`)+ `CsvFilePicker`(WPF, OpenFileDialog + 読込)。DI 登録。
+  - `IBillingApi.ImportInvoiceAsync` + `HttpBillingApi`: multipart 送信。成功=`InvoiceDto`、
+    **422 の `detail.errors` を行単位で取り出す**(detail が文字列の場合も全体エラー1件に正規化)。
+  - `CsvImportViewModel`(取引先選択・ファイル選択・取込・結果/行エラー表示)+ `CsvImportView`。
+    Shell に「CSV取込」ナビ。
+  - 検証は難所(422 パース)を結合スモークで実機担保、VM ロジックは NSubstitute で。
+- 検証: VM テスト3件(未選択で不可 / 成功反映 / 行エラー保持)。結合スモークに CSV 成功+エラー行を
+  追加(実サーバで 422 パースを裏取り)。`scripts/check.ps1` 緑(client 29)、
+  `scripts/integration.ps1` 6 passed、`-Scenario csv-import` の PNG を目視(行3/行5 のエラー表示)。
+- commits: (マージコミット参照)

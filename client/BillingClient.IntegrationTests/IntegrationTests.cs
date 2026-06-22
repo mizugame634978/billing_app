@@ -90,6 +90,25 @@ public class IntegrationTests : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task Csv_import_success_and_row_errors()
+    {
+        var cid = await SeedCustomerAsync("CSV取込先");
+        var header = "description,quantity,unit_price,tax_rate";
+
+        // 成功: 全行妥当
+        var okCsv = System.Text.Encoding.UTF8.GetBytes($"{header}\n商品A,1,1050,0.10\n商品B,1,1050,0.08\n");
+        var ok = await _api.ImportInvoiceAsync(cid, "2026-06-22", okCsv);
+        Assert.True(ok.Success);
+        Assert.Equal(2289, ok.Invoice!.Totals.Total);
+
+        // エラー行: 3行目 description 欠落 → 作成されず行番号付きで返る
+        var ngCsv = System.Text.Encoding.UTF8.GetBytes($"{header}\n良い,1,100,0.10\n,1,100,0.10\n");
+        var ng = await _api.ImportInvoiceAsync(cid, "2026-06-22", ngCsv);
+        Assert.False(ng.Success);
+        Assert.Contains(ng.Errors, e => e.Row == 3);
+    }
+
+    [Fact]
     public async Task Print_html_contains_required_fields()
     {
         // 印刷には発行者が必要(#0015)。先に設定。
