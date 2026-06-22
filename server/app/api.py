@@ -22,6 +22,7 @@ from app.domain import (
     LineItem,
     Payment,
     monthly_report,
+    parse_customers_csv,
     parse_invoice_lines_csv,
     summarize_payments,
     tax_breakdown,
@@ -45,6 +46,16 @@ class CustomerIn(BaseModel):
 class CustomerOut(BaseModel):
     id: int
     name: str
+
+
+class RowErrorOut(BaseModel):
+    row: int
+    message: str
+
+
+class CustomerImportOut(BaseModel):
+    imported: list[CustomerOut]
+    errors: list[RowErrorOut]
 
 
 class LineItemIn(BaseModel):
@@ -176,6 +187,20 @@ def create_customer(body: CustomerIn, db: str = Depends(get_db_path)) -> Custome
         raise HTTPException(status_code=422, detail=str(e))
     saved = repository.create_customer(db, customer)
     return _customer_out(saved)
+
+
+@router.post("/customers/import", response_model=CustomerImportOut)
+async def import_customers(
+    file: UploadFile = File(...), db: str = Depends(get_db_path)
+) -> CustomerImportOut:
+    """取引先 CSV を取り込む。妥当行は登録し、不正行は行番号付きで返す(部分成功)。"""
+    text = (await file.read()).decode("utf-8-sig")  # BOM 除去
+    result = parse_customers_csv(text)
+    imported = [repository.create_customer(db, c) for c in result.items]
+    return CustomerImportOut(
+        imported=[_customer_out(c) for c in imported],
+        errors=[RowErrorOut(row=e.row, message=e.message) for e in result.errors],
+    )
 
 
 @router.get("/customers", response_model=list[CustomerOut])

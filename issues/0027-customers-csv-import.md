@@ -1,6 +1,6 @@
 # #0027 取引先 CSV 取込(部分成功)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - 由来: requests(取引先 CSV 取込)。#0004(明細CSV)の姉妹機能
 
@@ -25,6 +25,12 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22(/loop 外側ループ 試行1)
 - 要点:
-- commits:
+  - ドメイン `parse_customers_csv`(BOM/空白許容、行番号付きエラー、検証は Customer に委譲)。
+  - API `POST /customers/import`(部分成功: 妥当行を登録し errors を返す、200)。
+  - inner ループで自己修正1件: API テストが完全空行を使い csv に読み飛ばされて失敗 → 空白行
+    (`"   "`)で「name 欠落」を表現するよう修正(`csv.DictReader` は完全な空行をスキップする)。
+- 検証: `test_customers_csv.py`(ドメイン4 + API1)。`scripts/check-all.ps1` 緑
+  (server / client 31 / ui-smoke 7 / integration 6)。
+- commits: (マージコミット参照)

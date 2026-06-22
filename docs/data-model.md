@@ -45,6 +45,7 @@
 |---|---|---|---|
 | GET | `/health` | 死活確認 | ✅ |
 | POST/GET/PUT/DELETE | `/customers`, `/customers/{id}` | 取引先 CRUD | ✅ #0003 |
+| POST | `/customers/import` | 取引先 CSV 取込(部分成功。妥当行登録+行番号付きエラー) | ✅ #0027 |
 | POST/GET | `/invoices`, `/invoices/{id}` | 請求書 作成/一覧/取得(合計＋税率別内訳＋入金状況)。一覧は `customer_id`/`from`/`to` で絞り込み可(無指定=全件) | ✅ #0003 / #0011 / #0014 / #0017 |
 | POST | `/invoices/{id}/payments` | 入金登録(過入金は拒否。応答は更新後の請求書=残高/状態込み) | ✅ #0014 |
 | GET | `/invoices/{id}/print` | 請求書の印刷用 HTML(発行者・登録番号・税率別内訳含む。発行者未設定は400) | ✅ #0015 |
