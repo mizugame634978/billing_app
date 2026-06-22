@@ -1,6 +1,6 @@
 # #0025 カバレッジ計測(品質シグナル)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - v0.2 テーマ: 自走ハーネスの深化
 
@@ -21,6 +21,13 @@
 - docs に「カバレッジは警告シグナル(ゲートではない)」方針を明記。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - server: `pytest-cov` を dev 依存に追加。client: 既存 `coverlet.collector` を `--collect` で使用。
+  - `scripts/coverage.ps1`(別レーン): server は term-missing、client は cobertura の line-rate を %表示。
+    **閾値ゲートにしない(警告のみ)**。テスト失敗時のみ非0。`.coverage` を gitignore。
+  - docs(autonomy-harness)に「カバレッジは警告シグナル」を明記。
+- 検証: `pwsh -File scripts/coverage.ps1` = server 97% / client(Core)76.8%、exit 0。
+  `pwsh -File scripts/check.ps1` 不変(緑)。
+- 補足: client の率は `BillingClient.Tests`→Core の範囲(HttpBillingApi 等は integration で別途担保)。
+- commits: (マージコミット参照)
