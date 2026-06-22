@@ -1,6 +1,6 @@
 # #0026 外側ループの自動駆動(issue-picker + 運用 + ガードレール)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - v0.2 テーマ: 自走ハーネスの深化
 - 依存: #0024(マージ前ゲート check-all)
@@ -25,6 +25,15 @@
 - `pwsh -File scripts/check.ps1` 緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - `scripts/next-issue.ps1`: `NNNN-*.md` のうち `status: open` かつ「## テスト内容」見出しを持つ最小番号を
+    1件返す(done・テスト無し・_TEMPLATE は除外)。該当なしは「なし」。
+  - docs(autonomy-harness §5.5)に外側ループ手順(next-issue → ブランチ → 実装 → **check-all 緑** →
+    `--no-ff` マージ → 締め)とガードレール(受け入れテスト必須/check-all 緑必須/不可逆・外向き操作と
+    `/loop`・cron 起動は人間ゲート)を明記。CLAUDE.md / README にも反映。
+  - 自走実験ログの雛形 `docs/autonomy-experiments.md` を追加。
+- 検証: `next-issue.ps1` が実装中は #0026 を返し(done 24件・_TEMPLATE を除外)、本 issue を done 後は
+  「なし」を返すことを確認。`pwsh -File scripts/check.ps1` 緑。
+- 補足: `/loop`・cron の起動は人間トリガ(私からは起動しない=外向き操作の人間ゲート)。
+- commits: (マージコミット参照)

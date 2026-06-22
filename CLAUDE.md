@@ -77,6 +77,7 @@ cd client; dotnet build                        # クライアント全体のビ�
 pwsh -File scripts/ui-smoke.ps1               # UI スモーク(WPF 起動+操作を PNG で自走確認。別レーン/check 非対象。skill `ui-smoke`)
 pwsh -File scripts/integration.ps1            # 結合スモーク(クライアント↔実 FastAPI を実HTTPで検証。別レーン/要 uv)
 pwsh -File scripts/check-all.ps1              # 包括ゲート(check + ui-smoke + integration)。マージ前に緑にする
+pwsh -File scripts/next-issue.ps1             # 外側ループ: 次に着手する open issue(受け入れテスト付き)を選ぶ
 ```
 
 自走ハーネス(統一チェック・Stop hook・権限)の設計は `docs/autonomy-harness.md`。
