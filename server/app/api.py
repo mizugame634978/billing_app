@@ -270,10 +270,16 @@ async def import_invoice(
 
 
 @router.get("/invoices", response_model=list[InvoiceOut])
-def list_invoices(db: str = Depends(get_db_path)) -> list[InvoiceOut]:
+def list_invoices(
+    customer_id: int | None = None,
+    from_: str | None = Query(default=None, alias="from"),
+    to: str | None = None,
+    db: str = Depends(get_db_path),
+) -> list[InvoiceOut]:
+    invoices = repository.list_invoices(db, customer_id=customer_id, date_from=from_, date_to=to)
     return [
         _invoice_out(inv, repository.list_payments_for_invoice(db, inv.id))
-        for inv in repository.list_invoices(db)
+        for inv in invoices
     ]
 
 

@@ -15,8 +15,21 @@
 
         <!-- 一覧(master) -->
         <DockPanel Grid.Column="0" Margin="0,0,8,0">
-            <Button DockPanel.Dock="Top" x:Name="LoadButton" Content="一覧を読込"
-                    Command="{Binding LoadCommand}" Margin="0,0,0,8" />
+            <!-- 絞り込み(#0017): 取引先・期間 -->
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <ComboBox x:Name="FilterCustomerCombo" ItemsSource="{Binding Customers}"
+                          SelectedItem="{Binding FilterCustomer}" DisplayMemberPath="Name"
+                          Margin="0,0,0,4" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBox x:Name="FromBox" Width="92" Text="{Binding FromInput, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="〜" VerticalAlignment="Center" Margin="3,0" />
+                    <TextBox x:Name="ToBox" Width="92" Text="{Binding ToInput, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </StackPanel>
+            <Button DockPanel.Dock="Top" x:Name="LoadButton" Content="絞り込み / 読込"
+                    Command="{Binding LoadCommand}" Margin="0,0,0,4" />
+            <Button DockPanel.Dock="Top" x:Name="ClearFilterButton" Content="解除(全件)"
+                    Command="{Binding ClearFilterCommand}" Margin="0,0,0,8" />
             <Border DockPanel.Dock="Top" x:Name="ErrorBorder"
                     Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
                     Background="#FDE7E9" BorderBrush="#D9534F" BorderThickness="1" Padding="6" Margin="0,0,0,8">

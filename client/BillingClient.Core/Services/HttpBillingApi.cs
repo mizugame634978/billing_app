@@ -11,8 +11,15 @@ public sealed class HttpBillingApi(HttpClient http) : IBillingApi
     public async Task<List<CustomerDto>> GetCustomersAsync() =>
         await http.GetFromJsonAsync<List<CustomerDto>>("/customers", BillingJson.Options) ?? [];
 
-    public async Task<List<InvoiceDto>> ListInvoicesAsync() =>
-        await http.GetFromJsonAsync<List<InvoiceDto>>("/invoices", BillingJson.Options) ?? [];
+    public async Task<List<InvoiceDto>> ListInvoicesAsync(int? customerId = null, string? from = null, string? to = null)
+    {
+        var q = new List<string>();
+        if (customerId is not null) q.Add($"customer_id={customerId}");
+        if (!string.IsNullOrWhiteSpace(from)) q.Add($"from={Uri.EscapeDataString(from)}");
+        if (!string.IsNullOrWhiteSpace(to)) q.Add($"to={Uri.EscapeDataString(to)}");
+        var url = "/invoices" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
+        return await http.GetFromJsonAsync<List<InvoiceDto>>(url, BillingJson.Options) ?? [];
+    }
 
     public async Task<InvoiceDto> GetInvoiceAsync(int id) =>
         await http.GetFromJsonAsync<InvoiceDto>($"/invoices/{id}", BillingJson.Options)

@@ -91,10 +91,30 @@ def get_invoice(db_path: str, invoice_id: int) -> Invoice | None:
     return _rows_to_invoice(head, line_rows)
 
 
-def list_invoices(db_path: str) -> list[Invoice]:
+def list_invoices(
+    db_path: str,
+    customer_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[Invoice]:
+    """請求書一覧。任意で取引先・期間(発行日、両端含む)で絞り込む。無指定は全件(後方互換)。"""
+    where: list[str] = []
+    params: list[object] = []
+    if customer_id is not None:
+        where.append("customer_id = ?")
+        params.append(customer_id)
+    if date_from is not None:
+        where.append("issue_date >= ?")
+        params.append(date_from)
+    if date_to is not None:
+        where.append("issue_date <= ?")
+        params.append(date_to)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+
     with connect(db_path) as conn:
         heads = conn.execute(
-            "SELECT id, customer_id, issue_date FROM invoices ORDER BY id"
+            f"SELECT id, customer_id, issue_date FROM invoices{clause} ORDER BY id",
+            params,
         ).fetchall()
         invoices: list[Invoice] = []
         for head in heads:
