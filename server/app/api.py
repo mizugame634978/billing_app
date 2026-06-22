@@ -21,6 +21,7 @@ from app.domain import (
     Issuer,
     LineItem,
     Payment,
+    customer_summary,
     monthly_report,
     parse_customers_csv,
     parse_invoice_lines_csv,
@@ -56,6 +57,12 @@ class RowErrorOut(BaseModel):
 class CustomerImportOut(BaseModel):
     imported: list[CustomerOut]
     errors: list[RowErrorOut]
+
+
+class CustomerSummaryOut(BaseModel):
+    invoice_count: int
+    billed_total: int
+    outstanding: int
 
 
 class LineItemIn(BaseModel):
@@ -214,6 +221,20 @@ def get_customer(customer_id: int, db: str = Depends(get_db_path)) -> CustomerOu
     if customer is None:
         raise HTTPException(status_code=404, detail="取引先が見つからない")
     return _customer_out(customer)
+
+
+@router.get("/customers/{customer_id}/summary", response_model=CustomerSummaryOut)
+def get_customer_summary(customer_id: int, db: str = Depends(get_db_path)) -> CustomerSummaryOut:
+    if repository.get_customer(db, customer_id) is None:
+        raise HTTPException(status_code=404, detail="取引先が見つからない")
+    invoices = repository.list_invoices(db, customer_id=customer_id)
+    payments_by_invoice = {
+        inv.id: repository.list_payments_for_invoice(db, inv.id) for inv in invoices
+    }
+    s = customer_summary(invoices, payments_by_invoice)
+    return CustomerSummaryOut(
+        invoice_count=s.invoice_count, billed_total=s.billed_total, outstanding=s.outstanding
+    )
 
 
 @router.put("/customers/{customer_id}", response_model=CustomerOut)

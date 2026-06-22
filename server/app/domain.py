@@ -377,3 +377,30 @@ def parse_customers_csv(text: str) -> CustomersCsv:
         except ValueError as e:
             errors.append(CsvRowError(row=line_no, message=str(e)))
     return CustomersCsv(items=tuple(items), errors=tuple(errors))
+
+
+# --- 取引先サマリ(#0029)--------------------------------------------------
+
+@dataclass(frozen=True)
+class CustomerSummary:
+    """取引先の状況: 請求件数 / 税込合計 / 未収残高合計。"""
+
+    invoice_count: int
+    billed_total: int   # 税込合計
+    outstanding: int    # 未収残高合計(Σ 税込 - 入金)
+
+
+def customer_summary(
+    invoices: list[Invoice], payments_by_invoice: dict[int, list[Payment]]
+) -> CustomerSummary:
+    """取引先1社の請求書群から件数・税込合計・未収残高を集計する純粋関数。"""
+    billed = 0
+    outstanding = 0
+    for inv in invoices:
+        total = inv.totals.total
+        paid = sum(p.amount for p in payments_by_invoice.get(inv.id, []))
+        billed += total
+        outstanding += total - paid
+    return CustomerSummary(
+        invoice_count=len(invoices), billed_total=billed, outstanding=outstanding
+    )

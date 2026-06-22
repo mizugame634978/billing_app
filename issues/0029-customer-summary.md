@@ -1,6 +1,6 @@
 # #0029 取引先サマリ API(件数・税込合計・未収残高)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - 由来: requests(取引先別の把握)。#0010/#0017 の発展(集計版)
 
@@ -24,6 +24,9 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22(/loop 外側ループ 試行3)
 - 要点:
-- commits:
+  - ドメイン `customer_summary(invoices, payments_by_invoice)`(件数 / 税込合計 / 未収残高=Σ(税込-入金))。
+  - API `GET /customers/{id}/summary`(404 if 取引先なし、請求ゼロは 0/0/0)。
+- 検証: `test_customer_summary.py`(ドメイン2 + API3)。`scripts/check-all.ps1` 緑(一発)。
+- commits: (マージコミット参照)
