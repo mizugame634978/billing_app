@@ -63,7 +63,8 @@ scripts/   check.ps1 / ui-smoke.ps1 / integration.ps1 / stop-check.ps1
 - `docs/architecture.md` — 全体構成・設計思想・機能ロードマップ
 - `docs/data-model.md` — エンティティ・不変条件・API
 - `docs/workflow.md` — issue→ブランチ→マージの開発手順
-- `docs/autonomy-harness.md` — 自走ハーネス(統一チェック・Stop hook・受け入れテスト必須ルール)
+- `docs/autonomy-harness.md` — 自走ハーネス(チェック3レーン・Stop hook・外側ループ運用・受け入れテスト必須ルール)
+- `docs/autonomy-experiments.md` — 自走ループ実験の試行ログ
 - `docs/library-choices.md` — Prism 採用理由・トレードオフ・ライセンス注意
 - `docs/claude-code-settings-scope.md` — 設定が起動ディレクトリ依存である注意
 - `requests/README.md` — ビジネス要望バックログと issue への昇格フロー

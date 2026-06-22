@@ -90,7 +90,26 @@ WPF の起動＋操作の健全性を**エージェント自身で**裏取りす
 - 初回は `.claude/settings.example.json` を `.claude/settings.json` にコピーして有効化する(README 参照)。
   Stop hook は「自分でターン終了時に check を走らせる」装置なので、有効化は人間の明示操作にしている。
 
+## 5.5 外側ループの運用(#0026)
+issue を「1つ片付け→検証→マージ→次」と連続処理するときの手順。`/loop` の起動は人間が行う
+(自動化トリガは外向き操作として人間ゲートに残す)。
+
+手順(1 issue):
+1. `pwsh -File scripts/next-issue.ps1` で次の issue を選ぶ(open かつ受け入れテスト付きの最小番号)。
+   「なし」なら停止。
+2. `issue-NNNN-slug` ブランチを切る。
+3. 実装。内側ループは `scripts/check.ps1`(高速)で回す。
+4. **マージ前に `scripts/check-all.ps1` を緑にする**(check + ui-smoke + integration)。
+5. `#NNNN` でコミット → `--no-ff` で main にマージ → issue に結果を追記して `status: done`。
+6. 1 に戻る。
+
+ガードレール(暴走防止):
+- **受け入れテスト必須**: picker がテスト見出しの無い issue を返さない(§4.5)。
+- **マージ前 check-all 緑**: 高速 check だけで自動マージしない(UI/結合のリグレッション防止)。
+- **不可逆・外向き操作は人間ゲート**: リモート push、データ削除、外部公開、`/loop`・cron の起動。
+- 行き詰まったら issue に `blocked: 理由` を追記して次へ(無断で仕様を作らない)。
+
 ## 6. まだ入れていない / 今後
-- 外側ループの自動駆動(`/loop` で open issue を連続処理)は、Stop hook の内側ループが安定してから。
 - cron(定時リモート実行)は「夜間に1イシュー進める」等が欲しくなったら検討。
-- 不可逆・外向き操作(リモート push、データ削除、外部公開)は引き続き人間のゲートを残す。
+- FlaUI 実ウィンドウ e2e / ミューテーションテスト。
+- 自走実験の知見は `docs/autonomy-experiments.md` に蓄積する。
