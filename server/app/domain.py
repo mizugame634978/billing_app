@@ -348,3 +348,32 @@ def _parse_int(value: str | None, field_name: str) -> int:
         return int(s)
     except ValueError:
         raise ValueError(f"{field_name} は整数で入力してください")
+
+
+@dataclass(frozen=True)
+class CustomersCsv:
+    """取引先 CSV の解析結果。妥当行(items)とエラー行(errors)を両方返す(部分解析)。"""
+
+    items: tuple[Customer, ...]
+    errors: tuple[CsvRowError, ...]
+
+
+def parse_customers_csv(text: str) -> CustomersCsv:
+    """取引先 CSV を Customer へ変換する純粋関数。
+
+    列: name(必須)。BOM・前後空白を許容、余分な列は無視。行ごとに検証し、妥当行は items、
+    不正行は errors(行番号付き)に分ける。取込の方針(部分成功)は呼び出し側(API)が決める。
+    """
+    text = text.lstrip("﻿")  # BOM 除去
+    reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames is None:
+        return CustomersCsv(items=(), errors=())
+
+    items: list[Customer] = []
+    errors: list[CsvRowError] = []
+    for line_no, raw in enumerate(reader, start=2):  # ヘッダ=1、データは2行目から
+        try:
+            items.append(Customer(name=(raw.get("name") or "").strip()))
+        except ValueError as e:
+            errors.append(CsvRowError(row=line_no, message=str(e)))
+    return CustomersCsv(items=tuple(items), errors=tuple(errors))
