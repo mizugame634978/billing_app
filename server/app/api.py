@@ -7,7 +7,7 @@ route 定義順の罠に注意: FastAPI は登録順にマッチするため、�
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,7 @@ from app.domain import (
     LineItem,
     Payment,
     monthly_report,
+    parse_invoice_lines_csv,
     summarize_payments,
     tax_breakdown,
     validate_new_payment,
@@ -234,6 +235,36 @@ def create_invoice(body: InvoiceIn, db: str = Depends(get_db_path)) -> InvoiceOu
     if repository.get_customer(db, body.customer_id) is None:
         raise HTTPException(status_code=400, detail="存在しない取引先")
 
+    saved = repository.create_invoice(db, invoice)
+    return _invoice_out(saved)
+
+
+@router.post("/invoices/import", response_model=InvoiceOut, status_code=201)
+async def import_invoice(
+    customer_id: int = Form(...),
+    issue_date: str = Form(...),
+    file: UploadFile = File(...),
+    db: str = Depends(get_db_path),
+) -> InvoiceOut:
+    """明細 CSV から請求書を1件作る。全行妥当でなければ作らず、エラー行を返す(原子性)。"""
+    raw = await file.read()
+    text = raw.decode("utf-8-sig")  # BOM を除去してデコード
+    result = parse_invoice_lines_csv(text)
+
+    if result.errors:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "CSV にエラー行があります(請求書は作成していません)",
+                "errors": [{"row": e.row, "message": e.message} for e in result.errors],
+            },
+        )
+    if not result.items:
+        raise HTTPException(status_code=422, detail="明細が1行もありません")
+    if repository.get_customer(db, customer_id) is None:
+        raise HTTPException(status_code=400, detail="存在しない取引先")
+
+    invoice = Invoice(customer_id=customer_id, issue_date=issue_date, lines=result.items)
     saved = repository.create_invoice(db, invoice)
     return _invoice_out(saved)
 

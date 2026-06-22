@@ -1,6 +1,6 @@
 # #0004 CSV 取込(明細 / 取引先の一括インポート)
 
-- status: open
+- status: done
 - created: 2026-06-21
 
 ## 目的 / 背景
@@ -23,6 +23,15 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22
 - 要点:
-- commits:
+  - ドメイン `parse_invoice_lines_csv(text)`(純粋関数): description/quantity/unit_price/tax_rate(任意)を
+    LineItem に変換。BOM・前後空白許容、余分な列は無視、行ごとに検証して妥当行(items)と
+    行番号付きエラー(errors)を返す(部分解析)。負値・未対応税率の検証は `LineItem` に委譲。
+  - API `POST /invoices/import`(multipart): UTF-8/BOM デコード → パース → **全行妥当でなければ
+    作成せず 422 でエラー行を返す(原子性)**。0行は 422、不明な取引先は 400。
+  - 「テストが大変」対策: 難所(パース/検証)を純粋関数に寄せ、ドメインテストで網羅。API は薄く確認。
+- 検証: `test_csv_import.py`(ドメイン6 + API4)。`uv run pytest -q` = 69 passed。
+  `pwsh -File scripts/check.ps1` 緑。docs(data-model API表・architecture ロードマップ)更新。
+- 補足: クライアントのファイル選択 UI は対象外(必要なら別 issue)。
+- commits: (マージコミット参照)

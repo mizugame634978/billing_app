@@ -49,6 +49,7 @@
 | POST | `/invoices/{id}/payments` | 入金登録(過入金は拒否。応答は更新後の請求書=残高/状態込み) | ✅ #0014 |
 | GET | `/invoices/{id}/print` | 請求書の印刷用 HTML(発行者・登録番号・税率別内訳含む。発行者未設定は400) | ✅ #0015 |
 | GET | `/reports/monthly?from=&to=` | 月次集計(発行日基準・両端含む・税率別内訳。月次税額は請求税額の合計) | ✅ #0016 |
+| POST | `/invoices/import` | 明細 CSV(multipart)から請求書作成。全行妥当でなければ作らず行番号付きエラー | ✅ #0004 |
 | GET/PUT | `/issuer` | 発行者(自社)情報の取得/設定(単一レコード) | ✅ #0011 |
 | GET | `/tax-rates` | 利用可能な税率と既定値(設定 `app/config.py` 由来) | ✅ #0013 |
 | (予定) | CSV 取込 | #0004 | ⏳ |
