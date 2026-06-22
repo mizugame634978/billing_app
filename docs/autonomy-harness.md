@@ -35,6 +35,12 @@
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
 - スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
 
+### ゲートの使い分け(#0024)
+- **内側ループ(常時・高速)= `scripts/check.ps1`**。1ターン内の編集→テスト→直すはこれ。
+- **マージ前(包括ゲート)= `scripts/check-all.ps1`**。`check` + `ui-smoke`(全シナリオ)+ `integration`
+  を順に回し、全緑で `CHECK-ALL: OK`。どれか失敗で非0 + 失敗レーン名を出す。外側ループはマージ前に
+  これを緑にする(UI/結合のリグレッションを取りこぼさない)。前提: uv(integration)・デスクトップ(ui-smoke)。
+
 ### 結合スモークレーン(別レーン: `scripts/integration.ps1`)— #0021
 クライアントの `HttpBillingApi` ↔ 実 FastAPI の end-to-end を裏取りするレーン。check には入れない
 (uv/プロセス起動/ポート依存で決定性が落ちるため)。
