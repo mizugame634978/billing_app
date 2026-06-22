@@ -4,6 +4,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.coverage
+coverage.xml
 
 # .NET / WPF
 [Bb]in/
