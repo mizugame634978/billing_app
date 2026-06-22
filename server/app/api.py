@@ -351,6 +351,22 @@ def add_payment(
     return _invoice_out(invoice, existing + [payment])
 
 
+@router.delete("/invoices/{invoice_id}/payments/{payment_id}", response_model=InvoiceOut)
+def delete_payment(
+    invoice_id: int, payment_id: int, db: str = Depends(get_db_path)
+) -> InvoiceOut:
+    """入金を取り消す。削除後の請求書(残高・状態 再計算済み)を返す。"""
+    invoice = repository.get_invoice(db, invoice_id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="請求書が見つからない")
+    payment = repository.get_payment(db, payment_id)
+    if payment is None or payment.invoice_id != invoice_id:
+        raise HTTPException(status_code=404, detail="入金が見つからない")
+
+    repository.delete_payment(db, payment_id)
+    return _invoice_out(invoice, repository.list_payments_for_invoice(db, invoice_id))
+
+
 # --- レポート -------------------------------------------------------------
 
 @router.get("/reports/monthly", response_model=list[MonthlyRowOut])
