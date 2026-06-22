@@ -26,10 +26,12 @@ public partial class App : PrismApplication
         containerRegistry.RegisterSingleton<HttpClient>(() => new HttpClient { BaseAddress = new Uri("http://127.0.0.1:8000") });
         containerRegistry.RegisterSingleton<IBillingApi, HttpBillingApi>();
         containerRegistry.RegisterSingleton<IUrlLauncher, BrowserUrlLauncher>();
+        containerRegistry.RegisterSingleton<IFilePicker, CsvFilePicker>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();
         containerRegistry.RegisterForNavigation<InvoiceCreateView>();
         containerRegistry.RegisterForNavigation<InvoiceListView>();
         containerRegistry.RegisterForNavigation<MonthlyReportView>();
+        containerRegistry.RegisterForNavigation<CsvImportView>();
     }
 
     // 起動後、ContentRegion に View を流し込む(最小なので固定表示。複数画面ナビは別 issue)。
@@ -54,5 +56,6 @@ public partial class App : PrismApplication
         ViewModelLocationProvider.Register<InvoiceCreateView, InvoiceCreateViewModel>();
         ViewModelLocationProvider.Register<InvoiceListView, InvoiceListViewModel>();
         ViewModelLocationProvider.Register<MonthlyReportView, MonthlyReportViewModel>();
+        ViewModelLocationProvider.Register<CsvImportView, CsvImportViewModel>();
     }
 }

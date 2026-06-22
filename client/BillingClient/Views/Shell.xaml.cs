@@ -28,4 +28,9 @@ public partial class Shell : Window
     {
         _regionManager.RequestNavigate("ContentRegion", "MonthlyReportView");
     }
+
+    private void OnNavigateImport(object sender, RoutedEventArgs e)
+    {
+        _regionManager.RequestNavigate("ContentRegion", "CsvImportView");
+    }
 }
