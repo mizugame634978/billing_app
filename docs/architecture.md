@@ -61,6 +61,14 @@ Prism を使う理由・region/navigation の利点は `docs/library-choices.md`
 残り(将来候補):
 - 認証・複数ユーザ、PDF 直出力、入金 CSV、取引先 CSV 取込 など(`requests/` 起点)
 
+### v0.2 テーマ: 自走ハーネスの深化
+v0.1 で問い①(ハーネス可搬性)は実証。v0.2 は **外側ループ(issue を連続自動処理)** を安全に回す
+足場を作る(研究の問い①の深掘り)。
+- [ ] #0024 フルチェック・ゲート(`check-all`: check + ui-smoke + integration)
+- [ ] #0025 カバレッジ計測(server pytest-cov / client coverlet、閾値は警告)
+- [ ] #0026 外側ループ自動駆動(issue-picker + `/loop` 運用 docs + ガードレール明文化)
+- (ストレッチ)夜間 cron / FlaUI e2e / ミューテーションテスト / 自走実験ログ
+
 ## スケールに向けた留意(最初から効かせる)
 - check は fast/決定的のみ。重い統合・UI は別レーン(autonomy-harness.md §4)。
 - 規模拡大時: 生 SQL → SQLAlchemy(+FK宣言で ER 自動生成)、手組み → DI 強化を検討。
