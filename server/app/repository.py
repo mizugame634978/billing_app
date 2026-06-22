@@ -182,6 +182,22 @@ def list_payments_for_invoice(db_path: str, invoice_id: int) -> list[Payment]:
     ]
 
 
+def get_payment(db_path: str, payment_id: int) -> Payment | None:
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, invoice_id, amount, paid_at FROM payments WHERE id = ?", (payment_id,)
+        ).fetchone()
+    if row is None:
+        return None
+    return Payment(invoice_id=row["invoice_id"], amount=row["amount"], paid_at=row["paid_at"], id=row["id"])
+
+
+def delete_payment(db_path: str, payment_id: int) -> bool:
+    with connect(db_path) as conn:
+        cur = conn.execute("DELETE FROM payments WHERE id = ?", (payment_id,))
+        return cur.rowcount > 0
+
+
 # --- 変換ヘルパ -----------------------------------------------------------
 
 def _row_to_customer(row) -> Customer:

@@ -1,6 +1,6 @@
 # #0028 入金の取消(削除 → 残高・状態の再計算)
 
-- status: open
+- status: done
 - created: 2026-06-22
 - 関連: #0014(入金消込)
 
@@ -24,6 +24,11 @@
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-22(/loop 外側ループ 試行2)
 - 要点:
-- commits:
+  - repository: `get_payment` / `delete_payment` 追加。
+  - API: `DELETE /invoices/{invoice_id}/payments/{payment_id}` → 削除後の InvoiceOut(残高/状態 再計算)。
+    請求書/入金が無い・invoice と payment の不一致は 404(取り違え防止)。
+- 検証: `test_payment_delete.py`(4: partial→unpaid / paid→partial / 不明404 / 取り違え404)。
+  `scripts/check-all.ps1` 緑(一発)。
+- commits: (マージコミット参照)
