@@ -67,6 +67,40 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public async Task Load_passes_filter_args_to_api()
+    {
+        _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>
+        {
+            new() { Id = 5, Name = "絞り先" },
+        }));
+        _api.ListInvoicesAsync(5, "2026-06-01", "2026-06-30")
+            .Returns(Task.FromResult(new List<InvoiceDto>()));
+
+        var vm = new InvoiceListViewModel(_api, _launcher)
+        {
+            FilterCustomer = new CustomerDto { Id = 5, Name = "絞り先" },
+            FromInput = "2026-06-01",
+            ToInput = "2026-06-30",
+        };
+        await vm.LoadAsync();
+
+        await _api.Received(1).ListInvoicesAsync(5, "2026-06-01", "2026-06-30");
+    }
+
+    [Fact]
+    public async Task Load_with_blank_filter_passes_nulls()
+    {
+        _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>()));
+        _api.ListInvoicesAsync().Returns(Task.FromResult(new List<InvoiceDto>()));
+
+        var vm = new InvoiceListViewModel(_api, _launcher);
+        await vm.LoadAsync();
+
+        // 既定(空)は null で呼ばれる = 全件(後方互換)
+        await _api.Received(1).ListInvoicesAsync(null, null, null);
+    }
+
+    [Fact]
     public async Task Load_failure_sets_error_then_clears_on_success()
     {
         _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(

@@ -6,7 +6,7 @@ public interface IBillingApi
 {
     Task<List<CustomerDto>> GetCustomersAsync();
     Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request);
-    Task<List<InvoiceDto>> ListInvoicesAsync();
+    Task<List<InvoiceDto>> ListInvoicesAsync(int? customerId = null, string? from = null, string? to = null);
     Task<InvoiceDto> GetInvoiceAsync(int id);
     Task<TaxRatesDto> GetTaxRatesAsync();
     Task<InvoiceDto> AddPaymentAsync(int invoiceId, int amount, string paidAt);

@@ -22,9 +22,51 @@ public sealed class InvoiceListViewModel : ViewModelBase
         _launcher = launcher;
         Summaries = [];
         LoadCommand = new DelegateCommand(async () => await LoadAsync());
+        ClearFilterCommand = new DelegateCommand(async () => await ClearFilterAsync());
     }
 
     public ObservableCollection<InvoiceSummary> Summaries { get; }
+
+    // --- 絞り込み(#0017) ---
+    private List<CustomerDto> _customers = [];
+    public List<CustomerDto> Customers
+    {
+        get => _customers;
+        private set => SetProperty(ref _customers, value);
+    }
+
+    private CustomerDto? _filterCustomer;
+    public CustomerDto? FilterCustomer
+    {
+        get => _filterCustomer;
+        set => SetProperty(ref _filterCustomer, value);
+    }
+
+    private string _fromInput = string.Empty;
+    public string FromInput
+    {
+        get => _fromInput;
+        set => SetProperty(ref _fromInput, value);
+    }
+
+    private string _toInput = string.Empty;
+    public string ToInput
+    {
+        get => _toInput;
+        set => SetProperty(ref _toInput, value);
+    }
+
+    public DelegateCommand ClearFilterCommand { get; }
+
+    public Task ClearFilterAsync()
+    {
+        FilterCustomer = null;
+        FromInput = string.Empty;
+        ToInput = string.Empty;
+        return LoadAsync();
+    }
+
+    private static string? NullIfBlank(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
     private InvoiceSummary? _selectedSummary;
     public InvoiceSummary? SelectedSummary
@@ -53,7 +95,9 @@ public sealed class InvoiceListViewModel : ViewModelBase
             {
                 var customers = await _api.GetCustomersAsync();
                 _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
-                var invoices = await _api.ListInvoicesAsync();
+                Customers = customers;
+                var invoices = await _api.ListInvoicesAsync(
+                    FilterCustomer?.Id, NullIfBlank(FromInput), NullIfBlank(ToInput));
                 Summaries.Clear();
                 foreach (var inv in invoices)
                     Summaries.Add(ToSummary(inv));
