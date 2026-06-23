@@ -1,6 +1,6 @@
 # #0034 発行者(Issuer)設定画面
 
-- status: open
+- status: done
 - created: 2026-06-24
 - v0.4 テーマ: クライアント UX / 機能パリティ
 - 由来: 実機フィードバック(印刷の前提・issuer をクライアントから作りたい)
@@ -28,6 +28,13 @@
 - `pwsh -File scripts/check.ps1` 緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-24
 - 要点:
-- commits:
+  - `IssuerDto` + `IBillingApi.GetIssuerAsync()`(404→null)/ `SaveIssuerAsync()`(422 は detail メッセージを
+    例外に載せて表示)。
+  - `IssuerViewModel`(読込・編集・保存、必須3項目で保存可、成功/失敗表示)+ `IssuerView`、Shell に
+    「発行者設定」ナビ。
+  - これで請求書印刷の前提(発行者)をクライアントから作れる。
+- 検証: VM テスト5件(未設定でエラー無し/既存反映/必須で保存可否/保存呼び/失敗でエラー)。
+  ui-smoke `issuer` シナリオ追加。`scripts/check-all.ps1` 緑(client 36 / ui-smoke 8 / integration 6)。
+- commits: (マージコミット参照)

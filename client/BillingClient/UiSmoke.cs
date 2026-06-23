@@ -50,6 +50,7 @@ internal static class UiSmoke
         new Scenario("payment", RunPaymentScenario),
         new Scenario("monthly-report", RunMonthlyReportScenario),
         new Scenario("csv-import", RunCsvImportScenario),
+        new Scenario("issuer", RunIssuerScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -457,6 +458,33 @@ internal static class UiSmoke
         Balance = 3300,
         Status = "unpaid",
     };
+
+    // --- シナリオ: 発行者設定画面(#0034) ----------------------------------
+
+    private static void RunIssuerScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "IssuerView");
+        Pump();
+
+        var view = ResolveView<IssuerView, IssuerViewModel>(regionManager, "ContentRegion");
+        var nameBox = Named<TextBox>(view, "NameBox");
+        var addressBox = Named<TextBox>(view, "AddressBox");
+        var regBox = Named<TextBox>(view, "RegNumberBox");
+        var saveButton = Named<Button>(view, "SaveButton");
+        Pump();
+
+        // 必須未入力では保存不可。
+        if (saveButton.IsEnabled)
+            throw new InvalidOperationException("未入力で保存ボタンが有効");
+
+        nameBox.Text = "結合株式会社";
+        addressBox.Text = "東京都港区1-2-3";
+        regBox.Text = "T1234567890123";
+        Pump();
+
+        if (!saveButton.IsEnabled)
+            throw new InvalidOperationException("入力済みなのに保存ボタンが無効");
+    }
 
     // --- 共通ヘルパ -----------------------------------------------------------
 

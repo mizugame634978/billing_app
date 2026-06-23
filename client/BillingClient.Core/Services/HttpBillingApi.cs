@@ -29,6 +29,36 @@ public sealed class HttpBillingApi(HttpClient http) : IBillingApi
         await http.GetFromJsonAsync<TaxRatesDto>("/tax-rates", BillingJson.Options)
             ?? throw new InvalidOperationException("Empty response");
 
+    public async Task<IssuerDto?> GetIssuerAsync()
+    {
+        var res = await http.GetAsync("/issuer");
+        if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;  // 未設定はエラーでなく null
+        res.EnsureSuccessStatusCode();
+        return await res.Content.ReadFromJsonAsync<IssuerDto>(BillingJson.Options);
+    }
+
+    public async Task SaveIssuerAsync(IssuerDto issuer)
+    {
+        var res = await http.PutAsJsonAsync("/issuer", issuer, BillingJson.Options);
+        if (res.IsSuccessStatusCode) return;
+        // 422 等はサーバの detail メッセージ(登録番号形式不正など)を例外に載せて見せる。
+        var detail = await TryReadDetailAsync(res);
+        throw new InvalidOperationException(detail ?? $"発行者の保存に失敗しました (HTTP {(int)res.StatusCode})");
+    }
+
+    private static async Task<string?> TryReadDetailAsync(HttpResponseMessage res)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            if (doc.RootElement.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String)
+                return d.GetString();
+        }
+        catch { }
+        return null;
+    }
+
     public string BuildInvoicePrintUrl(int invoiceId) =>
         $"{http.BaseAddress}invoices/{invoiceId}/print";
 

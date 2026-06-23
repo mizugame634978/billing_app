@@ -33,4 +33,9 @@ public partial class Shell : Window
     {
         _regionManager.RequestNavigate("ContentRegion", "CsvImportView");
     }
+
+    private void OnNavigateIssuer(object sender, RoutedEventArgs e)
+    {
+        _regionManager.RequestNavigate("ContentRegion", "IssuerView");
+    }
 }
