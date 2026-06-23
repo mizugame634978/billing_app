@@ -12,6 +12,10 @@ public sealed class InvoiceLineEntry : BindableBase
     private int _quantity;
     private int _unitPrice;
     private double _taxRate;  // 既定は VM が DefaultTaxRate(サーバ /tax-rates 由来)で設定する
+    private string _quantityInput = "0";
+    private string _unitPriceInput = "0";
+    private string _quantityError = string.Empty;
+    private string _unitPriceError = string.Empty;
 
     public string Description
     {
@@ -19,17 +23,70 @@ public sealed class InvoiceLineEntry : BindableBase
         set => SetProperty(ref _description, value);
     }
 
+    /// <summary>数量(正本・整数)。Amount/送信に使う。UI からは QuantityInput を介して更新される。</summary>
     public int Quantity
     {
         get => _quantity;
-        set => SetProperty(ref _quantity, value);
+        set
+        {
+            if (SetProperty(ref _quantity, value))
+                RaisePropertyChanged(nameof(Amount));
+        }
     }
 
     public int UnitPrice
     {
         get => _unitPrice;
-        set => SetProperty(ref _unitPrice, value);
+        set
+        {
+            if (SetProperty(ref _unitPrice, value))
+                RaisePropertyChanged(nameof(Amount));
+        }
     }
+
+    /// <summary>UI の数量入力(文字列)。不正なら理由を QuantityError に出し、正本(Quantity)は更新しない。</summary>
+    public string QuantityInput
+    {
+        get => _quantityInput;
+        set
+        {
+            if (SetProperty(ref _quantityInput, value))
+                Validate(value, "数量", v => Quantity = v, e => QuantityError = e);
+        }
+    }
+
+    public string UnitPriceInput
+    {
+        get => _unitPriceInput;
+        set
+        {
+            if (SetProperty(ref _unitPriceInput, value))
+                Validate(value, "単価", v => UnitPrice = v, e => UnitPriceError = e);
+        }
+    }
+
+    public string QuantityError
+    {
+        get => _quantityError;
+        private set
+        {
+            if (SetProperty(ref _quantityError, value))
+                RaisePropertyChanged(nameof(HasQuantityError));
+        }
+    }
+
+    public string UnitPriceError
+    {
+        get => _unitPriceError;
+        private set
+        {
+            if (SetProperty(ref _unitPriceError, value))
+                RaisePropertyChanged(nameof(HasUnitPriceError));
+        }
+    }
+
+    public bool HasQuantityError => !string.IsNullOrEmpty(QuantityError);
+    public bool HasUnitPriceError => !string.IsNullOrEmpty(UnitPriceError);
 
     public double TaxRate
     {
@@ -38,6 +95,20 @@ public sealed class InvoiceLineEntry : BindableBase
     }
 
     public int Amount => Quantity * UnitPrice;
+
+    // 文字列入力を検証: 0以上の整数なら正本へ反映しエラー解除、不正なら理由を出す(赤枠だけにしない)。
+    private static void Validate(string text, string label, Action<int> setValue, Action<string> setError)
+    {
+        if (int.TryParse((text ?? "").Trim(), out var n) && n >= 0)
+        {
+            setValue(n);
+            setError(string.Empty);
+        }
+        else
+        {
+            setError($"{label}は0以上の整数で入力してください");
+        }
+    }
 }
 
 public sealed class InvoiceCreateViewModel : ViewModelBase
@@ -111,11 +182,15 @@ public sealed class InvoiceCreateViewModel : ViewModelBase
             if (SetProperty(ref _selectedCustomer, value))
             {
                 RaisePropertyChanged(nameof(HasSelectedCustomer));
+                RaisePropertyChanged(nameof(ShowCustomerPlaceholder));
             }
         }
     }
 
     public bool HasSelectedCustomer => SelectedCustomer is not null;
+
+    /// <summary>取引先 未選択のとき、コンボに案内(プレースホルダ)を出すためのフラグ(#0037)。</summary>
+    public bool ShowCustomerPlaceholder => SelectedCustomer is null;
 
     public ObservableCollection<InvoiceLineEntry> Lines { get; }
 
