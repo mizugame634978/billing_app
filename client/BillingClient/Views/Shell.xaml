@@ -2,21 +2,72 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:prism="http://prismlibrary.com/"
+        xmlns:conv="clr-namespace:BillingClient.Converters"
         Title="billing_app" Height="420" Width="900">
-    <!-- Shell は中身を知らない。region に登録された View が表示される(疎結合) -->
+    <Window.Resources>
+        <conv:StringEqualsConverter x:Key="StrEq" />
+
+        <!-- タブに見える RadioButton。選択中は白背景+下線アクセント、非選択はグレー。 -->
+        <Style x:Key="TabButton" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="MainTabs" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tab" Background="#ECECEC" BorderBrush="#C8C8C8"
+                                BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="14,6">
+                            <ContentPresenter Content="{TemplateBinding Content}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="White" />
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="#3A7AFE" />
+                                <Setter TargetName="Tab" Property="BorderThickness" Value="1,2,1,0" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="#F6F6F6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8">
-            <Button x:Name="NavCustomersButton" Content="取引先" Click="OnNavigateCustomers" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavCreateButton" Content="請求書作成" Click="OnNavigateCreate" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavListButton" Content="請求書一覧" Click="OnNavigateList" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavReportButton" Content="月次集計" Click="OnNavigateReport" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavImportButton" Content="CSV取込" Click="OnNavigateImport" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavIssuerButton" Content="発行者設定" Click="OnNavigateIssuer" Width="100" />
-        </StackPanel>
+
+        <!-- タブバー(ShellViewModel.Tabs にバインド。選択状態は ActiveViewName と比較) -->
+        <Border Grid.Row="0" Background="#DDDDDD" BorderBrush="#C8C8C8" BorderThickness="0,0,0,1">
+            <ItemsControl x:Name="TabBar" ItemsSource="{Binding Tabs}" Margin="8,6,8,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Style="{StaticResource TabButton}"
+                                     Content="{Binding Title}"
+                                     Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                     CommandParameter="{Binding ViewName}">
+                            <RadioButton.IsChecked>
+                                <MultiBinding Converter="{StaticResource StrEq}" Mode="OneWay">
+                                    <Binding Path="DataContext.ActiveViewName" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    <Binding Path="ViewName" />
+                                </MultiBinding>
+                            </RadioButton.IsChecked>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
         <ContentControl Grid.Row="1" prism:RegionManager.RegionName="ContentRegion" />
     </Grid>
 </Window>
