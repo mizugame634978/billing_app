@@ -1,6 +1,6 @@
 # #0031 API を router 分割(ドメイン別 APIRouter)
 
-- status: open
+- status: done
 - created: 2026-06-23
 - v0.3 テーマ: スケール設計の地固め
 - 依存: #0030(ドメイン分割後が望ましいが独立でも可)
@@ -25,6 +25,14 @@ APIRouter** に分割する。**振る舞い不変**(パス・ステータス・
 - `pwsh -File scripts/check.ps1` が緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-23(/loop 外側ループ 試行2)
 - 要点:
-- commits:
+  - `app/api.py`(453行)を分割: `app/routers/{misc,customers,invoices,payments,reports}.py`、
+    スキーマを `app/schemas.py`、変換ヘルパを `app/serializers.py`、共通依存を `app/deps.py` に。
+  - `app/main.py` で各 router を include。route 順の罠(固定パスを `/{id}` より前)は invoices router 内の
+    定義順で維持。
+  - **後方互換**: `app/api.py` は `get_db_path` を再エクスポートするシムに(テストの
+    `from app.api import get_db_path` + dependency_overrides がそのまま動く=関数オブジェクト同一)。
+- 検証: 既存テスト**無改修**で server 87 passed。`scripts/check-all.ps1` 緑(check / ui-smoke 7 /
+  integration)。パス・ステータス・レスポンス不変。
+- commits: (マージコミット参照)
