@@ -3,6 +3,14 @@
 > 変更の詳細・背景・テストは **`issues/NNNN-*.md` と `git log`** が一次情報。
 > ここは大きなマイルストーンだけを軽くまとめる(二重メンテを避けるため)。
 
+## v0.3.0 — 2026-06-23(スケール設計の地固め)
+中規模化に向けた構造整備。すべて**振る舞い不変**(既存テスト無改修で全緑)で実施。
+- ドメインをパッケージ分割(tax/invoice/payment/report/csv_import、#0030)。
+- API をドメイン別 router に分割(routers/ + schemas/serializers/deps、#0031)。
+- 永続化を生 sqlite3 → **SQLAlchemy** へ(models.py がスキーマの単一ソース、#0032)。
+- **Alembic** マイグレーション + ER 図(Mermaid)(#0033)。
+- 外側ループ(`/loop`)で #0030–#0033 を自動処理(実験ログ 試行2)。
+
 ## v0.2.0 — 2026-06-22(自走ハーネスの深化)
 外側ループ(issue を連続自動処理)を安全に回す足場を整備。
 - フルチェック・ゲート `check-all`(check + ui-smoke + integration)(#0024)。
