@@ -80,6 +80,21 @@ public class IntegrationTests : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task Delete_payment_restores_balance()
+    {
+        var cid = await SeedCustomerAsync("取消テスト");
+        var inv = await _api.CreateInvoiceAsync(Request(cid));
+        var afterPay = await _api.AddPaymentAsync(inv.Id, 1000, "2026-06-22");
+        Assert.Single(afterPay.Payments);  // #0039: 入金明細が含まれる
+
+        var paymentId = afterPay.Payments[0].Id;
+        var afterDelete = await _api.DeletePaymentAsync(inv.Id, paymentId);
+        Assert.Equal("unpaid", afterDelete.Status);
+        Assert.Equal(2289, afterDelete.Balance);
+        Assert.Empty(afterDelete.Payments);
+    }
+
+    [Fact]
     public async Task List_contains_created_invoice()
     {
         var cid = await SeedCustomerAsync("一覧テスト");

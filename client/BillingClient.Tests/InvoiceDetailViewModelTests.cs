@@ -83,6 +83,39 @@ public class InvoiceDetailViewModelTests
     }
 
     [Fact]
+    public async Task Delete_payment_updates_invoice_and_notifies()
+    {
+        var partial = new InvoiceDto
+        {
+            Id = 7, CustomerId = 1, IssueDate = "2026-06-21",
+            Totals = new InvoiceTotalsDto { Total = 3300 },
+            Paid = 1000, Balance = 2300, Status = "partial",
+            Payments = [new PaymentDto { Id = 5, Amount = 1000, PaidAt = "2026-06-22" }],
+        };
+        var afterDelete = new InvoiceDto
+        {
+            Id = 7, Totals = new InvoiceTotalsDto { Total = 3300 },
+            Paid = 0, Balance = 3300, Status = "unpaid", Payments = [],
+        };
+        _api.DeletePaymentAsync(7, 5).Returns(Task.FromResult(afterDelete));
+
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, partial, "取引先");
+        Assert.Single(vm.Payments);
+
+        InvoiceDto? notified = null;
+        vm.PaymentRegistered += dto => notified = dto;
+
+        vm.DeletePaymentCommand.Execute(vm.Payments[0] as PaymentDto);
+        await Task.Delay(50);
+
+        await _api.Received(1).DeletePaymentAsync(7, 5);
+        Assert.Equal("unpaid", vm.Status);
+        Assert.Equal(3300, vm.Balance);
+        Assert.Empty(vm.Payments);
+        Assert.Equal(3300, notified?.Balance);
+    }
+
+    [Fact]
     public async Task Print_without_issuer_shows_dialog_not_browser()
     {
         _api.GetIssuerAsync().Returns(Task.FromResult<IssuerDto?>(null));  // 未設定

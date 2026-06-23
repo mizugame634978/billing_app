@@ -32,6 +32,7 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
             .ObservesProperty(() => AmountInput)
             .ObservesProperty(() => IsRegistering);
         PrintCommand = new DelegateCommand(OnPrint);
+        DeletePaymentCommand = new DelegateCommand<PaymentDto>(OnDeletePayment);
     }
 
     public string CustomerName { get; }
@@ -41,6 +42,7 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
     public IReadOnlyList<InvoiceLineDetail> Lines => _invoice.Lines;
     public InvoiceTotalsDto Totals => _invoice.Totals;
     public IReadOnlyList<TaxBreakdownDto> TaxBreakdown => _invoice.TaxBreakdown;
+    public IReadOnlyList<PaymentDto> Payments => _invoice.Payments;
 
     public int Paid => _invoice.Paid;
     public int Balance => _invoice.Balance;
@@ -92,6 +94,22 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
         }
     }
 
+    public DelegateCommand<PaymentDto> DeletePaymentCommand { get; }
+
+    // 入金の取消(#0039)。取消後の請求書で残高・状態・入金明細を更新し、一覧にも通知する。
+    private async void OnDeletePayment(PaymentDto? payment)
+    {
+        if (payment is null) return;
+        await RunGuardedAsync(
+            async () =>
+            {
+                var updated = await _api.DeletePaymentAsync(Id, payment.Id);
+                SetInvoice(updated);
+                PaymentRegistered?.Invoke(updated);
+            },
+            "入金の取消に失敗しました");
+    }
+
     private bool CanRegisterPayment() => AmountInput > 0 && !IsRegistering;
 
     private async void OnRegisterPayment()
@@ -122,5 +140,6 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
         RaisePropertyChanged(nameof(Totals));
         RaisePropertyChanged(nameof(Lines));
         RaisePropertyChanged(nameof(TaxBreakdown));
+        RaisePropertyChanged(nameof(Payments));
     }
 }

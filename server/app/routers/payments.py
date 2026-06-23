@@ -29,7 +29,8 @@ def add_payment(
         raise HTTPException(status_code=422, detail=str(e))
 
     repository.create_payment(db, payment)
-    return invoice_out(invoice, existing + [payment])
+    # 保存後の入金一覧(id 付き)で返す。応答の payments[] を取消 UI が使うため(#0039)。
+    return invoice_out(invoice, repository.list_payments_for_invoice(db, invoice_id))
 
 
 @router.delete("/invoices/{invoice_id}/payments/{payment_id}", response_model=InvoiceOut)

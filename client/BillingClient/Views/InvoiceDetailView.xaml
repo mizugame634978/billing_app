@@ -73,6 +73,24 @@
                         <TextBox x:Name="PaidAtBox" Width="100" Text="{Binding PaidAtInput, UpdateSourceTrigger=PropertyChanged}" />
                         <Button x:Name="RegisterPaymentButton" Content="入金登録" Command="{Binding RegisterPaymentCommand}" Margin="8,0,0,0" Padding="8,2" />
                     </StackPanel>
+
+                    <!-- 入金明細 + 取消(#0039) -->
+                    <TextBlock Text="入金履歴" FontWeight="SemiBold" Margin="0,8,0,2" />
+                    <ItemsControl x:Name="PaymentList" ItemsSource="{Binding Payments}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,1">
+                                    <TextBlock Width="90" VerticalAlignment="Center">
+                                        <Run Text="{Binding Amount, Mode=OneWay}" /><Run Text=" 円" />
+                                    </TextBlock>
+                                    <TextBlock Width="100" VerticalAlignment="Center" Text="{Binding PaidAt, Mode=OneWay}" />
+                                    <Button Content="取消" Padding="8,1"
+                                            Command="{Binding DataContext.DeletePaymentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
         </StackPanel>

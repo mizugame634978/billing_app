@@ -42,6 +42,16 @@ def test_delete_partial_restores_unpaid(client):
     assert res.json()["balance"] == 3300
 
 
+def test_invoice_includes_payments_list(client):
+    # #0039: 取消 UI 用に請求書レスポンスへ入金明細(id/amount/paid_at)を含める。
+    iid = _invoice(client)
+    _pay(client, iid, 1000)
+    _pay(client, iid, 500)
+    payments = client.get(f"/invoices/{iid}").json()["payments"]
+    assert [p["amount"] for p in payments] == [1000, 500]
+    assert all("id" in p and "paid_at" in p for p in payments)
+
+
 def test_delete_one_of_full_makes_partial(client):
     iid = _invoice(client)
     _pay(client, iid, 3000)  # payment id 1
