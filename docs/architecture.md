@@ -23,8 +23,9 @@
 | `app/domain.py` | 業務ルール・計算・不変条件(請求/入金/集計) | 標準ライブラリ + `app/config` |
 | `app/config.py` | 税率など設定の単一ソース(#0013) | 標準ライブラリのみ |
 | `app/api.py` | HTTP 入出力・検証・DI(薄い) | domain / repository / render |
-| `app/repository.py` | 永続化(生 sqlite3、接続毎開閉) | domain / db |
-| `app/db.py` | 接続・スキーマ・FK 有効化 | 標準ライブラリのみ |
+| `app/repository.py` | 永続化(SQLAlchemy、セッション毎開閉、ORM↔ドメイン変換) | domain / db / models |
+| `app/models.py` | ORM モデル(スキーマの単一ソース、FK・リレーション宣言) | SQLAlchemy |
+| `app/db.py` | エンジン/セッション・スキーマ作成・FK 有効化 | SQLAlchemy / models |
 | `app/render.py` | 請求書の印刷用 HTML 生成(#0015) | domain |
 
 ## クライアント構成(WPF + Prism)
