@@ -171,6 +171,14 @@ public sealed class HttpBillingApi(HttpClient http) : IBillingApi
             ?? throw new InvalidOperationException("Empty response");
     }
 
+    public async Task<InvoiceDto> DeletePaymentAsync(int invoiceId, int paymentId)
+    {
+        var res = await http.DeleteAsync($"/invoices/{invoiceId}/payments/{paymentId}");
+        res.EnsureSuccessStatusCode();
+        return await res.Content.ReadFromJsonAsync<InvoiceDto>(BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+    }
+
     public async Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request)
     {
         var res = await http.PostAsJsonAsync("/invoices", request, BillingJson.Options);

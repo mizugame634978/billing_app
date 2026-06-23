@@ -81,6 +81,12 @@ class PaymentIn(BaseModel):
     paid_at: str
 
 
+class PaymentOut(BaseModel):
+    id: int
+    amount: int
+    paid_at: str
+
+
 class MonthlyRowOut(BaseModel):
     month: str
     subtotal: int
@@ -100,6 +106,8 @@ class InvoiceOut(BaseModel):
     paid: int
     balance: int
     status: str
+    # 入金明細(#0039、取消 UI 用)
+    payments: list[PaymentOut]
 
 
 class TaxRatesOut(BaseModel):

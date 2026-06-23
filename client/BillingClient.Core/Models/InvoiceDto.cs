@@ -13,6 +13,15 @@ public class InvoiceDto
     public int Paid { get; set; }
     public int Balance { get; set; }
     public string Status { get; set; } = string.Empty;
+    // 入金明細(#0039、取消 UI 用)
+    public List<PaymentDto> Payments { get; set; } = [];
+}
+
+public class PaymentDto
+{
+    public int Id { get; set; }
+    public int Amount { get; set; }
+    public string PaidAt { get; set; } = string.Empty;
 }
 
 public class InvoiceLineDetail

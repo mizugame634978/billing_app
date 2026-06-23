@@ -364,6 +364,7 @@ internal static class UiSmoke
         var amountBox = Named<TextBox>(detailView, "AmountBox");
         var registerButton = Named<Button>(detailView, "RegisterPaymentButton");
         _ = Named<TextBlock>(detailView, "PaymentStatusText");  // 状態/残高表示がある
+        _ = Named<ItemsControl>(detailView, "PaymentList");     // 入金履歴(取消 UI、#0039)が存在する
 
         // 入金額未入力なら登録不可。
         Pump();

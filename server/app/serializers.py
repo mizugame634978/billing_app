@@ -5,6 +5,7 @@ from app.schemas import (
     CustomerOut,
     InvoiceOut,
     LineItemOut,
+    PaymentOut,
     TaxBreakdownItemOut,
     TotalsOut,
 )
@@ -19,7 +20,8 @@ def invoice_out(inv: Invoice, payments: list[Payment] | None = None) -> InvoiceO
     assert inv.id is not None
     totals = inv.totals
     breakdown = tax_breakdown(list(inv.lines))
-    pay = summarize_payments(totals.total, payments or [])
+    payment_list = payments or []
+    pay = summarize_payments(totals.total, payment_list)
     return InvoiceOut(
         id=inv.id,
         customer_id=inv.customer_id,
@@ -42,4 +44,9 @@ def invoice_out(inv: Invoice, payments: list[Payment] | None = None) -> InvoiceO
         paid=pay.paid,
         balance=pay.balance,
         status=pay.status,
+        payments=[
+            PaymentOut(id=p.id, amount=p.amount, paid_at=p.paid_at)
+            for p in payment_list
+            if p.id is not None
+        ],
     )
