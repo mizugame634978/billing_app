@@ -1,6 +1,6 @@
 # #0030 ドメインをパッケージ分割(境界づけ)
 
-- status: open
+- status: done
 - created: 2026-06-23
 - v0.3 テーマ: スケール設計の地固め
 
@@ -27,6 +27,13 @@
 - `pwsh -File scripts/check.ps1` が緑(server pytest + client VM)。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-23
 - 要点:
-- commits:
+  - `app/domain.py` → `app/domain/` パッケージ(tax / invoice / payment / report / csv_import)。
+    `__init__.py` で全公開名を再エクスポート → `from app.domain import X` は無改修で維持。
+  - 依存方向: tax(LineItem・計算の基盤)← invoice ← report/csv_import、payment は独立。循環なし。
+  - **issue メモから微調整**: 循環回避のため `LineItem`/`InvoiceTotals`/`TaxBreakdownItem` を tax.py に配置
+    (`Invoice.totals` が `calculate_totals` を呼ぶため)。
+- 検証: 既存テスト・api/repository を**1行も変えず** server 87 passed。`scripts/check-all.ps1` 緑
+  (check / ui-smoke 7 / integration)。振る舞い不変。
+- commits: (マージコミット参照)
