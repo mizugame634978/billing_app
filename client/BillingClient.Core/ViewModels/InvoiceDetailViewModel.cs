@@ -12,15 +12,19 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
 {
     private readonly IBillingApi _api;
     private readonly IUrlLauncher _launcher;
+    private readonly INotificationService _notify;
     private InvoiceDto _invoice;
 
     /// <summary>入金登録に成功したとき、更新後の請求書を通知する(一覧の行更新用)。</summary>
     public event Action<InvoiceDto>? PaymentRegistered;
 
-    public InvoiceDetailViewModel(IBillingApi api, IUrlLauncher launcher, InvoiceDto invoice, string customerName)
+    public InvoiceDetailViewModel(
+        IBillingApi api, IUrlLauncher launcher, INotificationService notify,
+        InvoiceDto invoice, string customerName)
     {
         _api = api;
         _launcher = launcher;
+        _notify = notify;
         _invoice = invoice;
         CustomerName = customerName;
         PaidAtInput = DateTime.Now.ToString("yyyy-MM-dd");
@@ -67,7 +71,26 @@ public sealed class InvoiceDetailViewModel : ViewModelBase
     public DelegateCommand RegisterPaymentCommand { get; }
     public DelegateCommand PrintCommand { get; }
 
-    private void OnPrint() => _launcher.Open(_api.BuildInvoicePrintUrl(Id));
+    // 印刷: 発行者未設定だと印刷HTMLが 400(生JSON)になるため、事前に確認してダイアログで案内する(#0038)。
+    private async void OnPrint()
+    {
+        try
+        {
+            var issuer = await _api.GetIssuerAsync();
+            if (issuer is null)
+            {
+                _notify.ShowError(
+                    "印刷できません",
+                    "発行者情報が未設定です。「発行者設定」タブで会社名・住所・登録番号を登録してください。");
+                return;
+            }
+            _launcher.Open(_api.BuildInvoicePrintUrl(Id));
+        }
+        catch (Exception ex)
+        {
+            _notify.ShowError("印刷に失敗しました", ex.Message);
+        }
+    }
 
     private bool CanRegisterPayment() => AmountInput > 0 && !IsRegistering;
 

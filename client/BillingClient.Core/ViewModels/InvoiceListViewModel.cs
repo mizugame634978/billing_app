@@ -14,12 +14,14 @@ public sealed class InvoiceListViewModel : ViewModelBase
 {
     private readonly IBillingApi _api;
     private readonly IUrlLauncher _launcher;
+    private readonly INotificationService _notify;
     private Dictionary<int, string> _customerNames = new();
 
-    public InvoiceListViewModel(IBillingApi api, IUrlLauncher launcher)
+    public InvoiceListViewModel(IBillingApi api, IUrlLauncher launcher, INotificationService notify)
     {
         _api = api;
         _launcher = launcher;
+        _notify = notify;
         Summaries = [];
         LoadCommand = new DelegateCommand(async () => await LoadAsync());
         ClearFilterCommand = new DelegateCommand(async () => await ClearFilterAsync());
@@ -115,7 +117,7 @@ public sealed class InvoiceListViewModel : ViewModelBase
 
     private InvoiceDetailViewModel BuildDetail(InvoiceDto dto)
     {
-        var detail = new InvoiceDetailViewModel(_api, _launcher, dto, NameFor(dto.CustomerId));
+        var detail = new InvoiceDetailViewModel(_api, _launcher, _notify, dto, NameFor(dto.CustomerId));
         // 入金登録で残高/状態が変わったら、一覧の該当行も更新する。
         detail.PaymentRegistered += OnPaymentRegistered;
         return detail;

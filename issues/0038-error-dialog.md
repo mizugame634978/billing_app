@@ -1,6 +1,6 @@
 # #0038 エラーをモーダルダイアログで表示
 
-- status: open
+- status: done
 - created: 2026-06-24
 - v0.4 テーマ: クライアント UX / 機能パリティ
 - 由来: 実機フィードバック(印刷で生 JSON が出る・エラーはダイアログで出すべき)
@@ -29,6 +29,16 @@
 - `pwsh -File scripts/check.ps1` 緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-24(/loop 外側ループ 試行6)
 - 要点:
-- commits:
+  - `INotificationService`(Core 抽象)+ `MessageBoxNotificationService`(WPF、モーダル MessageBox)。
+    DI 登録。Prism DialogService の代わりに MessageBox を採用(最小・確実にモーダル)。
+  - 印刷導線を改善: `OnPrint` を非同期化し、**発行者の有無を事前確認**。未設定ならダイアログで
+    「発行者設定タブで登録を」案内し、生 JSON をブラウザに出さない。設定済みのみブラウザを開く。
+    例外時もダイアログ表示。
+  - `InvoiceListViewModel` が `INotificationService` を受け取り detail VM に渡す。
+- 検証: 印刷テスト2件(発行者ありで Open・ShowError 無し / 発行者なしで ShowError・Open 無し)。
+  既存の detail/list テストはコンストラクタ更新で緑。`scripts/check-all.ps1` 緑(client 51 / ui-smoke 9 /
+  integration 6)。
+- 補足: 致命的エラー全般のダイアログ統一は将来。まず実機指摘の印刷を解消。
+- commits: (マージコミット参照)

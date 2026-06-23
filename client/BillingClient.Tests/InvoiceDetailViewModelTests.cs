@@ -11,6 +11,7 @@ public class InvoiceDetailViewModelTests
 {
     private readonly IBillingApi _api = Substitute.For<IBillingApi>();
     private readonly IUrlLauncher _launcher = Substitute.For<IUrlLauncher>();
+    private readonly INotificationService _notify = Substitute.For<INotificationService>();
 
     private static InvoiceDto Unpaid() => new()
     {
@@ -26,7 +27,7 @@ public class InvoiceDetailViewModelTests
     [Fact]
     public void Register_disabled_when_amount_not_positive()
     {
-        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, Unpaid(), "取引先");
         Assert.False(vm.RegisterPaymentCommand.CanExecute());
 
         vm.AmountInput = 1000;
@@ -47,7 +48,7 @@ public class InvoiceDetailViewModelTests
             Status = "partial",
         }));
 
-        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, Unpaid(), "取引先");
         vm.AmountInput = 1000;
 
         InvoiceDto? notified = null;
@@ -65,14 +66,33 @@ public class InvoiceDetailViewModelTests
     }
 
     [Fact]
-    public void Print_opens_invoice_print_url()
+    public async Task Print_with_issuer_opens_url()
     {
+        _api.GetIssuerAsync().Returns(Task.FromResult<IssuerDto?>(new IssuerDto
+        {
+            Name = "発行者", Address = "住所", RegistrationNumber = "T1234567890123",
+        }));
         _api.BuildInvoicePrintUrl(7).Returns("http://127.0.0.1:8000/invoices/7/print");
 
-        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, Unpaid(), "取引先");
         vm.PrintCommand.Execute();
+        await Task.Delay(50);
 
         _launcher.Received(1).Open("http://127.0.0.1:8000/invoices/7/print");
+        _notify.DidNotReceive().ShowError(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Print_without_issuer_shows_dialog_not_browser()
+    {
+        _api.GetIssuerAsync().Returns(Task.FromResult<IssuerDto?>(null));  // 未設定
+
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, Unpaid(), "取引先");
+        vm.PrintCommand.Execute();
+        await Task.Delay(50);
+
+        _notify.Received(1).ShowError(Arg.Any<string>(), Arg.Any<string>());
+        _launcher.DidNotReceive().Open(Arg.Any<string>());  // 生 JSON を出さない
     }
 
     [Fact]
@@ -81,7 +101,7 @@ public class InvoiceDetailViewModelTests
         _api.AddPaymentAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>())
             .Returns(Task.FromException<InvoiceDto>(new HttpRequestException("失敗")));
 
-        var vm = new InvoiceDetailViewModel(_api, _launcher, Unpaid(), "取引先");
+        var vm = new InvoiceDetailViewModel(_api, _launcher, _notify, Unpaid(), "取引先");
         vm.AmountInput = 1000;
         vm.RegisterPaymentCommand.Execute();
         await Task.Delay(50);
