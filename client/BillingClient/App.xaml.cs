@@ -28,6 +28,7 @@ public partial class App : PrismApplication
         containerRegistry.RegisterSingleton<IUrlLauncher, BrowserUrlLauncher>();
         containerRegistry.RegisterSingleton<IFilePicker, CsvFilePicker>();
         containerRegistry.RegisterSingleton<INavigator, RegionNavigator>();
+        containerRegistry.RegisterSingleton<INotificationService, MessageBoxNotificationService>();
         // Shell が使う VM と OnInitialized の NavigateToDefault を同一インスタンスにする。
         containerRegistry.RegisterSingleton<ShellViewModel>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();

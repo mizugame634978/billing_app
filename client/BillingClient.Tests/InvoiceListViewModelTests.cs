@@ -11,6 +11,7 @@ public class InvoiceListViewModelTests
 {
     private readonly IBillingApi _api = Substitute.For<IBillingApi>();
     private readonly IUrlLauncher _launcher = Substitute.For<IUrlLauncher>();
+    private readonly INotificationService _notify = Substitute.For<INotificationService>();
 
     private static InvoiceDto Invoice(int id, int customerId, int total) => new()
     {
@@ -34,7 +35,7 @@ public class InvoiceListViewModelTests
             Invoice(11, customerId: 2, total: 1100),
         }));
 
-        var vm = new InvoiceListViewModel(_api, _launcher);
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify);
         await vm.LoadAsync();
 
         Assert.Equal(2, vm.Summaries.Count);
@@ -55,7 +56,7 @@ public class InvoiceListViewModelTests
             Totals = new InvoiceTotalsDto { Subtotal = 3000, Tax = 300, Total = 3300 },
         }));
 
-        var vm = new InvoiceListViewModel(_api, _launcher);
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify);
         vm.SelectedSummary = new InvoiceSummary { Id = 10, CustomerName = "あ商事" };
         await Task.Delay(50);  // SelectedSummary は詳細を fire-and-forget で読む
 
@@ -76,7 +77,7 @@ public class InvoiceListViewModelTests
         _api.ListInvoicesAsync(5, "2026-06-01", "2026-06-30")
             .Returns(Task.FromResult(new List<InvoiceDto>()));
 
-        var vm = new InvoiceListViewModel(_api, _launcher)
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify)
         {
             FilterCustomer = new CustomerDto { Id = 5, Name = "絞り先" },
             FromInput = "2026-06-01",
@@ -93,7 +94,7 @@ public class InvoiceListViewModelTests
         _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>()));
         _api.ListInvoicesAsync().Returns(Task.FromResult(new List<InvoiceDto>()));
 
-        var vm = new InvoiceListViewModel(_api, _launcher);
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify);
         await vm.LoadAsync();
 
         // 既定(空)は null で呼ばれる = 全件(後方互換)
@@ -106,7 +107,7 @@ public class InvoiceListViewModelTests
         _api.GetCustomersAsync().Returns(Task.FromException<List<CustomerDto>>(
             new HttpRequestException("接続できない")));
 
-        var vm = new InvoiceListViewModel(_api, _launcher);
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify);
         await vm.LoadAsync();
 
         Assert.True(vm.HasError);
