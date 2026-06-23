@@ -124,6 +124,8 @@ internal static class UiSmoke
     /// </summary>
     private static void RunNewLineItemScenario(Window window, IRegionManager regionManager)
     {
+        regionManager.RequestNavigate("ContentRegion", "NewLineItemView");
+        Pump();
         var view = ResolveView<NewLineItemView, NewLineItemViewModel>(regionManager, "ContentRegion");
         var descBox = Named<TextBox>(view, "DescriptionBox");
         var qtyBox = Named<TextBox>(view, "QuantityBox");

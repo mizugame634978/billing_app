@@ -27,6 +27,9 @@ public partial class App : PrismApplication
         containerRegistry.RegisterSingleton<IBillingApi, HttpBillingApi>();
         containerRegistry.RegisterSingleton<IUrlLauncher, BrowserUrlLauncher>();
         containerRegistry.RegisterSingleton<IFilePicker, CsvFilePicker>();
+        containerRegistry.RegisterSingleton<INavigator, RegionNavigator>();
+        // Shell が使う VM と OnInitialized の NavigateToDefault を同一インスタンスにする。
+        containerRegistry.RegisterSingleton<ShellViewModel>();
         containerRegistry.RegisterForNavigation<NewLineItemView>();
         containerRegistry.RegisterForNavigation<InvoiceCreateView>();
         containerRegistry.RegisterForNavigation<InvoiceListView>();
@@ -40,13 +43,15 @@ public partial class App : PrismApplication
     protected override void OnInitialized()
     {
         var regionManager = Container.Resolve<IRegionManager>();
-        regionManager.RegisterViewWithRegion("ContentRegion", typeof(NewLineItemView));
 
         // 自走 UI スモーク(別レーン)。BILLING_UI_SMOKE があるときだけ、描画後に PNG を焼いて自動終了する。
         // base.OnInitialized() で Shell が Show() されるより前に ContentRendered を購読しておく。
         UiSmoke.MaybeArm(this, regionManager);
 
         base.OnInitialized();
+
+        // 既定タブ(請求書作成)へ初期遷移し、タブの選択状態と表示を一致させる(#0036)。
+        Container.Resolve<ShellViewModel>().NavigateToDefault();
     }
 
     // View(BillingClient.Views)と VM(BillingClient.Core.ViewModels)は名前空間/アセンブリが異なるため、
