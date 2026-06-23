@@ -16,3 +16,7 @@ artifacts/
 
 # Claude Code 個人ローカル設定(共有しない)
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# ツールのローカルキャッシュ(共有しない)
+.serena/
