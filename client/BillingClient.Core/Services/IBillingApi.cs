@@ -23,4 +23,11 @@ public interface IBillingApi
 
     /// <summary>発行者情報を設定/更新する(#0034)。形式不正(422)はメッセージ付きで例外。</summary>
     Task SaveIssuerAsync(IssuerDto issuer);
+
+    // --- 取引先 管理(#0035) ---
+    Task<CustomerDto> CreateCustomerAsync(string name);
+    Task<CustomerDto> UpdateCustomerAsync(int id, string name);
+    Task DeleteCustomerAsync(int id);
+    Task<CustomerSummaryDto> GetCustomerSummaryAsync(int id);
+    Task<CustomerImportResult> ImportCustomersAsync(byte[] csv);
 }

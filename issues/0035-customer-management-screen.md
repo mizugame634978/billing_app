@@ -1,6 +1,6 @@
 # #0035 取引先 管理画面(登録/編集/削除/CSV取込/サマリ)
 
-- status: open
+- status: done
 - created: 2026-06-24
 - v0.4 テーマ: クライアント UX / 機能パリティ
 - 由来: 実機フィードバック(Customer を GUI で登録できない)
@@ -30,6 +30,13 @@
 - `pwsh -File scripts/check.ps1` 緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-24(/loop 外側ループ 試行3)
 - 要点:
-- commits:
+  - `IBillingApi` に Create/Update/Delete/GetCustomerSummary/ImportCustomers を追加。
+    `CustomerSummaryDto` / `CustomerImportResult`。422等は detail メッセージを表示。
+  - `CustomerManagementViewModel`(一覧・新規・改名・削除・選択でサマリ自動取得・CSV部分取込)+
+    `CustomerManagementView`(master + 操作パネル + 取込エラー行)+ Shell に「取引先」ナビ。
+  - これで「Customer を GUI で登録できない」フィードバックを解消。
+- 検証: VM テスト6件(読込/新規可否+追加/改名/削除/サマリ/CSV部分成功)。ui-smoke `customers`。
+  `scripts/check-all.ps1` 緑(client 42 / ui-smoke 9 / integration 6)。
+- commits: (マージコミット参照)

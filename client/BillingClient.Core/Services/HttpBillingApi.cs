@@ -47,6 +47,60 @@ public sealed class HttpBillingApi(HttpClient http) : IBillingApi
         throw new InvalidOperationException(detail ?? $"発行者の保存に失敗しました (HTTP {(int)res.StatusCode})");
     }
 
+    public async Task<CustomerDto> CreateCustomerAsync(string name)
+    {
+        var res = await http.PostAsJsonAsync("/customers", new { name }, BillingJson.Options);
+        await EnsureOkAsync(res, "取引先の登録に失敗しました");
+        return await res.Content.ReadFromJsonAsync<CustomerDto>(BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+    }
+
+    public async Task<CustomerDto> UpdateCustomerAsync(int id, string name)
+    {
+        var res = await http.PutAsJsonAsync($"/customers/{id}", new { name }, BillingJson.Options);
+        await EnsureOkAsync(res, "取引先の更新に失敗しました");
+        return await res.Content.ReadFromJsonAsync<CustomerDto>(BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+    }
+
+    public async Task DeleteCustomerAsync(int id)
+    {
+        var res = await http.DeleteAsync($"/customers/{id}");
+        await EnsureOkAsync(res, "取引先の削除に失敗しました");
+    }
+
+    public async Task<CustomerSummaryDto> GetCustomerSummaryAsync(int id) =>
+        await http.GetFromJsonAsync<CustomerSummaryDto>($"/customers/{id}/summary", BillingJson.Options)
+            ?? throw new InvalidOperationException("Empty response");
+
+    public async Task<CustomerImportResult> ImportCustomersAsync(byte[] csv)
+    {
+        using var form = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(csv);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+        form.Add(fileContent, "file", "customers.csv");
+
+        var res = await http.PostAsync("/customers/import", form);
+        await EnsureOkAsync(res, "取引先 CSV の取込に失敗しました");
+        var dto = await res.Content.ReadFromJsonAsync<CustomerImportApiResult>(BillingJson.Options)
+            ?? new CustomerImportApiResult();
+        return new CustomerImportResult { Imported = dto.Imported, Errors = dto.Errors };
+    }
+
+    // /customers/import の生レスポンス形(snake_case で imported/errors)。
+    private sealed class CustomerImportApiResult
+    {
+        public List<CustomerDto> Imported { get; set; } = [];
+        public List<CsvImportError> Errors { get; set; } = [];
+    }
+
+    private static async Task EnsureOkAsync(HttpResponseMessage res, string fallback)
+    {
+        if (res.IsSuccessStatusCode) return;
+        var detail = await TryReadDetailAsync(res);
+        throw new InvalidOperationException(detail ?? $"{fallback} (HTTP {(int)res.StatusCode})");
+    }
+
     private static async Task<string?> TryReadDetailAsync(HttpResponseMessage res)
     {
         try

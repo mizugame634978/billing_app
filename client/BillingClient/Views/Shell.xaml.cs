@@ -14,6 +14,11 @@ public partial class Shell : Window
         InitializeComponent();
     }
 
+    private void OnNavigateCustomers(object sender, RoutedEventArgs e)
+    {
+        _regionManager.RequestNavigate("ContentRegion", "CustomerManagementView");
+    }
+
     private void OnNavigateCreate(object sender, RoutedEventArgs e)
     {
         _regionManager.RequestNavigate("ContentRegion", "InvoiceCreateView");

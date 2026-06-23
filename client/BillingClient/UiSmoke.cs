@@ -51,6 +51,7 @@ internal static class UiSmoke
         new Scenario("monthly-report", RunMonthlyReportScenario),
         new Scenario("csv-import", RunCsvImportScenario),
         new Scenario("issuer", RunIssuerScenario),
+        new Scenario("customers", RunCustomersScenario),
     };
 
     /// <summary>環境変数があればスモークを仕掛ける。無ければ通常起動のまま何もしない。</summary>
@@ -484,6 +485,39 @@ internal static class UiSmoke
 
         if (!saveButton.IsEnabled)
             throw new InvalidOperationException("入力済みなのに保存ボタンが無効");
+    }
+
+    // --- シナリオ: 取引先 管理画面(#0035) ---------------------------------
+
+    private static void RunCustomersScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "CustomerManagementView");
+        Pump();
+
+        var view = ResolveView<CustomerManagementView, CustomerManagementViewModel>(regionManager, "ContentRegion");
+        var list = Named<ListView>(view, "CustomerList");
+        var newNameBox = Named<TextBox>(view, "NewNameBox");
+        var createButton = Named<Button>(view, "CreateButton");
+        var vm = (CustomerManagementViewModel)view.DataContext;
+        Pump();
+
+        // 一覧を注入(サーバ非依存)。
+        vm.SetCustomersForTesting(
+        [
+            new CustomerDto { Id = 1, Name = "スモーク商事" },
+            new CustomerDto { Id = 2, Name = "テスト工業" },
+        ]);
+        Pump();
+        if (list.Items.Count != 2)
+            throw new InvalidOperationException($"一覧行数 期待 2 だが {list.Items.Count}");
+
+        // 新規名 未入力では登録不可 → 入力で有効化。
+        if (createButton.IsEnabled)
+            throw new InvalidOperationException("新規名 未入力で登録ボタンが有効");
+        newNameBox.Text = "新規取引先";
+        Pump();
+        if (!createButton.IsEnabled)
+            throw new InvalidOperationException("新規名 入力後も登録ボタンが無効");
     }
 
     // --- 共通ヘルパ -----------------------------------------------------------
