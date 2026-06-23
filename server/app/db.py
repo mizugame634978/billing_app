@@ -1,45 +1,21 @@
-"""SQLite 接続とスキーマ。
+"""SQLite + SQLAlchemy のエンジン/セッション構成(#0032)。
 
-規模が小さいうちは ORM を入れず生 sqlite3 で十分(library-choices.md)。
-接続はオペレーション毎に開閉する方針(repository.py)。FK 制約を毎接続で有効化する。
+接続はオペレーション毎にセッションを開閉する方針(repository.py)。SQLite の FK 制約は
+接続ごとに PRAGMA で有効化する(既定 OFF)。エンジンは db_path 単位でキャッシュして再利用。
 """
 
 import os
-import sqlite3
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.models import Base
 
 DEFAULT_DB_FILE = "billing.db"
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS customers (
-    id   INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS invoices (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    issue_date  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS invoice_lines (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    invoice_id  INTEGER NOT NULL REFERENCES invoices(id),
-    description TEXT NOT NULL,
-    quantity    INTEGER NOT NULL,
-    unit_price  INTEGER NOT NULL,
-    tax_rate    TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS issuer (
-    id                  INTEGER PRIMARY KEY CHECK (id = 1),
-    name                TEXT NOT NULL,
-    address             TEXT NOT NULL,
-    registration_number TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS payments (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
-    amount     INTEGER NOT NULL,
-    paid_at    TEXT NOT NULL
-);
-"""
+_engines: dict[str, Engine] = {}
+_sessionmakers: dict[str, sessionmaker] = {}
 
 
 def default_db_path() -> str:
@@ -47,13 +23,32 @@ def default_db_path() -> str:
     return os.environ.get("BILLING_DB", DEFAULT_DB_FILE)
 
 
-def connect(db_path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")  # 接続ごとに明示(SQLite の既定は OFF)
-    return conn
+def _engine_for(db_path: str) -> Engine:
+    engine = _engines.get(db_path)
+    if engine is None:
+        # check_same_thread=False: uvicorn のリクエストスレッドを跨いでも安全に使う。
+        engine = create_engine(
+            f"sqlite:///{db_path}", connect_args={"check_same_thread": False}
+        )
+
+        @event.listens_for(engine, "connect")
+        def _fk_on(dbapi_conn, _record):  # SQLite の FK は接続ごとに明示
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys = ON")
+            cur.close()
+
+        _engines[db_path] = engine
+        _sessionmakers[db_path] = sessionmaker(bind=engine)
+    return engine
+
+
+def session_for(db_path: str) -> Session:
+    """db_path に対応するセッションを返す(呼び出し側が with で閉じる)。"""
+    _engine_for(db_path)
+    return _sessionmakers[db_path]()
 
 
 def init_db(db_path: str) -> None:
-    with connect(db_path) as conn:
-        conn.executescript(SCHEMA)
+    """スキーマを用意する(存在すれば何もしない)。"""
+    engine = _engine_for(db_path)
+    Base.metadata.create_all(engine)

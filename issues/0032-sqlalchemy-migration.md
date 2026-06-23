@@ -1,6 +1,6 @@
 # #0032 永続化を SQLAlchemy へ移行(振る舞い不変)
 
-- status: open
+- status: done
 - created: 2026-06-23
 - v0.3 テーマ: スケール設計の地固め
 - 依存: #0030/#0031 後が望ましい
@@ -27,6 +27,14 @@
   (API 層の 400 検証は維持。DB 側 FK は追加の保険)。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-23(/loop 外側ループ 試行3)
 - 要点:
-- commits:
+  - `sqlalchemy` 追加。`app/models.py`(ORM: customers/invoices/invoice_lines/issuer/payments、FK・
+    リレーション・cascade 宣言)。`tax_rate` は String 保持(Decimal 往復)。
+  - `app/db.py` をエンジン/セッション構成に(db_path 単位でエンジンをキャッシュ、接続時 PRAGMA で FK ON、
+    `check_same_thread=False`)。`default_db_path`/`init_db`(create_all)は維持。
+  - `app/repository.py` を ORM 再実装。**関数シグネチャ不変**(db_path 第1引数)→ api 層は無改修。
+    ORM↔ドメイン変換は repository に閉じ、ドメインは ORM 非依存のまま。
+- 検証: 既存テスト**無改修**で server 87 passed。`scripts/check-all.ps1` 緑(check / ui-smoke 7 /
+  integration 6=実 FastAPI 往復)。合計・内訳・入金状況・絞り込み・CSV すべて振る舞い不変。
+- commits: (マージコミット参照)
