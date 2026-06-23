@@ -1,6 +1,6 @@
 # #0033 Alembic マイグレーション + ER 図
 
-- status: open
+- status: done
 - created: 2026-06-23
 - v0.3 テーマ: スケール設計の地固め
 - 依存: #0032(SQLAlchemy モデルが前提)
@@ -25,6 +25,12 @@
 - `pwsh -File scripts/check.ps1` 緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-23(/loop 外側ループ 試行4)
 - 要点:
-- commits:
+  - `alembic` 追加・`alembic init`。`env.py` を `app.models.Base` と `default_db_path()`(BILLING_DB)に接続。
+  - autogenerate で初期リビジョン(customers/invoices/invoice_lines/issuer/payments、FK 込み)を生成。
+  - `docs/data-model.md` に ER 図(Mermaid、ORM と一致)とマイグレーション運用手順を追記。
+  - `init_db`(create_all)は開発・テスト用に併存、migration を本番の正とする方針を明記。
+- 検証: クリーン DB に `alembic upgrade head` で全テーブル + alembic_version 構築を確認。
+  既存テスト(init_db 経路)無改修で `scripts/check-all.ps1` 緑(check 31 / ui-smoke 7 / integration 6)。
+- commits: (マージコミット参照)

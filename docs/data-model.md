@@ -4,8 +4,55 @@
 > API の機械可読な最新仕様は FastAPI 内蔵の `/docs`(Swagger)/`/redoc` を見る。
 
 ## 現状
-ドメイン(消費税計算)＋取引先・請求書・明細を実装し SQLite に永続化済み(#0003)。
-永続化は生 sqlite3(`app/db.py` / `app/repository.py`)、HTTP は `app/api.py`。
+請求業務のコア(取引先・請求書・明細・発行者・入金・集計・CSV取込)を実装。永続化は
+**SQLAlchemy**(`app/models.py` がスキーマの単一ソース、`app/repository.py` が ORM↔ドメイン変換、
+#0032)。HTTP はドメイン別 router(`app/routers/*`、#0031)。スキーマ変更は **Alembic**(#0033)。
+
+### ER 図(ORM `app/models.py` と一致)
+```mermaid
+erDiagram
+    customers ||--o{ invoices : "請求先"
+    invoices ||--o{ invoice_lines : "明細"
+    invoices ||--o{ payments : "入金"
+
+    customers {
+        int id PK
+        string name
+    }
+    invoices {
+        int id PK
+        int customer_id FK
+        string issue_date
+    }
+    invoice_lines {
+        int id PK
+        int invoice_id FK
+        string description
+        int quantity
+        int unit_price
+        string tax_rate
+    }
+    payments {
+        int id PK
+        int invoice_id FK
+        int amount
+        string paid_at
+    }
+    issuer {
+        int id PK
+        string name
+        string address
+        string registration_number
+    }
+```
+`issuer` は単一レコード(id=1 固定)で他テーブルと関連を持たない(自社情報)。
+
+### マイグレーション運用(Alembic、#0033)
+- 接続先は `BILLING_DB`(`alembic/env.py` が `app.db.default_db_path()` に揃える)。
+- 適用: `cd server; uv run alembic upgrade head`(クリーン DB に全テーブル構築)。
+- モデル変更時: `app/models.py` を編集 → `uv run alembic revision --autogenerate -m "説明"` →
+  生成リビジョンを確認 → `uv run alembic upgrade head`。
+- 起動時の `init_db`(`create_all`)は開発・テスト用の簡便経路として併存(本番運用は migration を正とする)。
 
 ## エンティティ(計画含む)
 | エンティティ | 主な属性 | 状態 |
