@@ -32,6 +32,7 @@ public partial class App : PrismApplication
         containerRegistry.RegisterForNavigation<InvoiceListView>();
         containerRegistry.RegisterForNavigation<MonthlyReportView>();
         containerRegistry.RegisterForNavigation<CsvImportView>();
+        containerRegistry.RegisterForNavigation<IssuerView>();
     }
 
     // 起動後、ContentRegion に View を流し込む(最小なので固定表示。複数画面ナビは別 issue)。
@@ -57,5 +58,6 @@ public partial class App : PrismApplication
         ViewModelLocationProvider.Register<InvoiceListView, InvoiceListViewModel>();
         ViewModelLocationProvider.Register<MonthlyReportView, MonthlyReportViewModel>();
         ViewModelLocationProvider.Register<CsvImportView, CsvImportViewModel>();
+        ViewModelLocationProvider.Register<IssuerView, IssuerViewModel>();
     }
 }

@@ -13,7 +13,8 @@
             <Button x:Name="NavCreateButton" Content="請求書作成" Click="OnNavigateCreate" Width="100" Margin="0,0,8,0" />
             <Button x:Name="NavListButton" Content="請求書一覧" Click="OnNavigateList" Width="100" Margin="0,0,8,0" />
             <Button x:Name="NavReportButton" Content="月次集計" Click="OnNavigateReport" Width="100" Margin="0,0,8,0" />
-            <Button x:Name="NavImportButton" Content="CSV取込" Click="OnNavigateImport" Width="100" />
+            <Button x:Name="NavImportButton" Content="CSV取込" Click="OnNavigateImport" Width="100" Margin="0,0,8,0" />
+            <Button x:Name="NavIssuerButton" Content="発行者設定" Click="OnNavigateIssuer" Width="100" />
         </StackPanel>
         <ContentControl Grid.Row="1" prism:RegionManager.RegionName="ContentRegion" />
     </Grid>

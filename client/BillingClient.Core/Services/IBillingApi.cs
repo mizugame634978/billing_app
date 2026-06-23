@@ -17,4 +17,10 @@ public interface IBillingApi
 
     /// <summary>明細 CSV を取り込み請求書を作る(#0023)。エラー行があれば作らず Errors を返す。</summary>
     Task<InvoiceImportResult> ImportInvoiceAsync(int customerId, string issueDate, byte[] csv);
+
+    /// <summary>発行者情報を取得する(未設定=null、#0034)。</summary>
+    Task<IssuerDto?> GetIssuerAsync();
+
+    /// <summary>発行者情報を設定/更新する(#0034)。形式不正(422)はメッセージ付きで例外。</summary>
+    Task SaveIssuerAsync(IssuerDto issuer);
 }
