@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "小規模会計/請求 — FastAPI サーバ"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.18.4",
     "fastapi[standard]>=0.138.0",
     "sqlalchemy>=2.0.51",
 ]
