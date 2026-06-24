@@ -89,6 +89,32 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public async Task Load_keeps_customer_filter_even_when_customers_reload_with_new_instances()
+    {
+        // 実 UI 再現: ComboBox の選択は前回 Customers リストのインスタンス。LoadAsync は
+        // Customers を別インスタンスの新リストに貼り替える。貼り替えで選択が外れて
+        // FilterCustomer?.Id が null 化し取引先絞り込みが消える退行を防ぐ。
+        _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>
+        {
+            new() { Id = 5, Name = "絞り先" },  // API は毎回まったく別インスタンスを返す
+        }));
+        _api.ListInvoicesAsync(5, null, null).Returns(Task.FromResult(new List<InvoiceDto>()));
+
+        var vm = new InvoiceListViewModel(_api, _launcher, _notify)
+        {
+            // 選択は別インスタンス(参照等価では新リストと一致しない)。
+            FilterCustomer = new CustomerDto { Id = 5, Name = "絞り先" },
+        };
+        await vm.LoadAsync();
+
+        await _api.Received(1).ListInvoicesAsync(5, null, null);
+        // 貼り替え後も選択は維持され、新リスト内の同一インスタンスを指している。
+        Assert.NotNull(vm.FilterCustomer);
+        Assert.Equal(5, vm.FilterCustomer!.Id);
+        Assert.Contains(vm.FilterCustomer, vm.Customers);
+    }
+
+    [Fact]
     public async Task Load_with_blank_filter_passes_nulls()
     {
         _api.GetCustomersAsync().Returns(Task.FromResult(new List<CustomerDto>()));
