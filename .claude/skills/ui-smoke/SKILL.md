@@ -71,6 +71,33 @@ Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)
 - 画面が複数 region/ナビゲーションになったら、シナリオ側で対象画面へ遷移させてから操作する
   (まだ1画面なので未実装。必要になったら別 issue)。
 
+### 実コントロール × 実データ取得経路 を同時に通す(フェイク API 注入、#0040 の教訓)
+
+ほとんどのシナリオは `SetSummariesForTesting` 等のシームでデータを直接流し込み、API を叩く
+ロード経路(`LoadAsync` 等)を**迂回**している(スモークはサーバ非依存の desktop レーンだから)。
+だがバグが「**実コントロールの双方向バインド** × **実ロード経路の副作用**」が同時に起きたときだけ
+発火する場合、この迂回が盲点になる。
+
+実例(#0040): `InvoiceListViewModel.LoadAsync()` が `Customers`(ComboBox の `ItemsSource`)を
+新リストへ貼り替え、`CustomerDto` が参照等価のため ComboBox の選択が解除され `FilterCustomer=null`
+が書き戻されて取引先絞り込みが黙って外れた。
+- ユニットテスト: 実 `LoadAsync` は走るが**実 ComboBox が無い**ので書き戻しが起きず、見逃す。
+- 既存スモーク(`invoice-list`): 実 ComboBox はあるが**シームでロードを迂回**し、見逃す。
+
+→ どちらのレーンも「実コントロール選択 × 実 LoadAsync」を**同時に**通さないのが盲点だった。
+
+**対処(書くべきテストの型)**: VM に `SetApiForTesting(IBillingApi)` のような差し替えシームを設け、
+**最小フェイク API** を注入してサーバ無しでロード経路を流す。フェイクは実サーバの嫌な挙動を再現する
+(例: `GetCustomersAsync` は**呼ぶたびに新インスタンス**を返す=参照等価で前回選択と一致しない)。
+そのうえで**実コントロールをユーザ経路で操作**(`combo.SelectedIndex=0` ではなく、選択が
+`FilterCustomer` に書き戻ることまで含めて確認)し、**フェイクが受け取ったリクエスト引数**
+(`ListInvoicesAsync` に渡った `customerId`)を assert する。`invoice-list-filter` シナリオと
+`FilterFakeApi` が雛形。
+
+**歯の確認(必須)**: 新シナリオを足したら、**修正を一時撤回してスモークが赤になる**ことを必ず
+確認する(#0040 では `期待 customerId=1 だが null` で赤になることを確認した)。赤を見ていない
+退行テストは「効いている保証」が無い。
+
 ## 注意
 
 - ハング防止のフォールバックタイマー(8s)で必ず終わる。`UI-SMOKE: OK (timeout)` が出たら
