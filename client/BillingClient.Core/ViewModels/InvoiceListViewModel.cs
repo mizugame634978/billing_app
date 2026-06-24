@@ -12,7 +12,7 @@ namespace BillingClient.Core.ViewModels;
 /// </summary>
 public sealed class InvoiceListViewModel : ViewModelBase
 {
-    private readonly IBillingApi _api;
+    private IBillingApi _api;
     private readonly IUrlLauncher _launcher;
     private readonly INotificationService _notify;
     private Dictionary<int, string> _customerNames = new();
@@ -95,11 +95,23 @@ public sealed class InvoiceListViewModel : ViewModelBase
         RunGuardedAsync(
             async () =>
             {
+                // 絞り込み条件は Customers(ItemsSource)貼り替えより先に確定させる。
+                // 貼り替えると ComboBox は新リストに同一インスタンスが無いと判断して選択を解除し、
+                // バインド経由で FilterCustomer=null を書き戻す。その後で読むと取引先絞り込みが
+                // 黙って外れるため(CustomerDto は参照等価)、ここで id を退避しておく。
+                var filterCustomerId = FilterCustomer?.Id;
+                var from = NullIfBlank(FromInput);
+                var to = NullIfBlank(ToInput);
+
                 var customers = await _api.GetCustomersAsync();
                 _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
                 Customers = customers;
-                var invoices = await _api.ListInvoicesAsync(
-                    FilterCustomer?.Id, NullIfBlank(FromInput), NullIfBlank(ToInput));
+                // 貼り替えで失われた選択を、新リスト内の同一取引先へ復元(ComboBox 表示も維持)。
+                FilterCustomer = filterCustomerId is null
+                    ? null
+                    : customers.FirstOrDefault(c => c.Id == filterCustomerId);
+
+                var invoices = await _api.ListInvoicesAsync(filterCustomerId, from, to);
                 Summaries.Clear();
                 foreach (var inv in invoices)
                     Summaries.Add(ToSummary(inv));
@@ -147,6 +159,13 @@ public sealed class InvoiceListViewModel : ViewModelBase
         _customerNames.TryGetValue(customerId, out var name) ? name : $"#{customerId}";
 
     // --- UI スモーク用シーム(サーバ非依存の desktop レーンで View を描画するため) ---
+
+    /// <summary>
+    /// API をフェイクに差し替える(スモーク用)。実 ComboBox 選択 + 実 LoadAsync を
+    /// サーバ無しで通し、絞り込み条件が API に渡るかを裏取りするためのシーム(#0040)。
+    /// </summary>
+    public void SetApiForTesting(IBillingApi api) => _api = api;
+
     public void SetSummariesForTesting(IEnumerable<InvoiceSummary> summaries)
     {
         Summaries.Clear();

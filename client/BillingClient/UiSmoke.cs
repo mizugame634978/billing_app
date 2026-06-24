@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using BillingClient.Core.Models;
+using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
 using BillingClient.Views;
 using Prism.Regions;
@@ -47,6 +48,7 @@ internal static class UiSmoke
         new Scenario("invoice-create", RunInvoiceCreateScenario),
         new Scenario("invoice-create-error", RunInvoiceCreateErrorScenario),
         new Scenario("invoice-list", RunInvoiceListScenario),
+        new Scenario("invoice-list-filter", RunInvoiceListFilterScenario),
         new Scenario("payment", RunPaymentScenario),
         new Scenario("monthly-report", RunMonthlyReportScenario),
         new Scenario("csv-import", RunCsvImportScenario),
@@ -333,6 +335,95 @@ internal static class UiSmoke
         _ = Named<TextBlock>(detailView, "DetailTotalText");  // 合計表示が存在する
         // 印刷ボタンが存在する(#0020)。実クリックはブラウザを開くのでスモークでは押さない。
         _ = Named<Button>(detailView, "PrintButton");
+    }
+
+    // --- シナリオ: 請求書一覧の絞り込み(#0040 退行防止) -------------------
+    // 狙い: 「実 ComboBox 選択 + 実 LoadAsync(Customers 貼り替え)」を同時に通す。
+    // この組合せは invoice-list(シーム注入で Load を迂回)でも単体テスト(実 ComboBox 無し)でも
+    // 再現せず、取引先絞り込みが黙って外れる退行を取り逃がしていた。フェイク API を注入して
+    // サーバ無しで Load 経路を流し、選択した取引先 id が ListInvoices に渡ることを裏取りする。
+    private static void RunInvoiceListFilterScenario(Window window, IRegionManager regionManager)
+    {
+        regionManager.RequestNavigate("ContentRegion", "InvoiceListView");
+        Pump();
+
+        var view = ResolveView<InvoiceListView, InvoiceListViewModel>(regionManager, "ContentRegion");
+        var combo = Named<ComboBox>(view, "FilterCustomerCombo");
+        var loadButton = Named<Button>(view, "LoadButton");
+        var vm = (InvoiceListViewModel)view.DataContext;
+
+        // 実 API をフェイクに差し替え(GetCustomers は毎回新インスタンス = 実サーバ相当)。
+        var fake = new FilterFakeApi();
+        vm.SetApiForTesting(fake);
+        Pump();
+
+        // 1回目の読込: 取引先リストが ComboBox に載る(まだ未選択 → 絞り込み無し)。
+        Invoke(loadButton);
+        PumpUntil(() => vm.Customers.Count > 0);
+        if (combo.Items.Count < 2)
+            throw new InvalidOperationException($"取引先 ComboBox の項目数 期待 2 以上だが {combo.Items.Count}");
+        if (fake.LastCustomerId is not null)
+            throw new InvalidOperationException($"未選択なのに customerId={fake.LastCustomerId} で絞り込まれた");
+
+        // 実 ComboBox で取引先を選択(双方向バインドで FilterCustomer に書き戻る)。
+        combo.SelectedIndex = 0;
+        Pump();
+        var selectedId = vm.FilterCustomer?.Id
+            ?? throw new InvalidOperationException("ComboBox 選択が FilterCustomer に伝わっていない");
+
+        // 2回目の読込: ここで Customers 貼り替えが起きる。退行時は選択が外れ customerId=null になる。
+        fake.LastCustomerId = null;
+        fake.ListInvoicesCalled = false;
+        Invoke(loadButton);
+        PumpUntil(() => fake.ListInvoicesCalled);
+
+        // 核心の assert: 選択した取引先で絞り込まれている(貼り替えで選択が消えていない)。
+        if (fake.LastCustomerId != selectedId)
+            throw new InvalidOperationException(
+                $"絞り込みが効いていない: 期待 customerId={selectedId} だが {fake.LastCustomerId?.ToString() ?? "null"}");
+        // 選択表示も維持(貼り替え後に新リスト内の同一取引先へ復元されている)。
+        if (vm.FilterCustomer is null || combo.SelectedItem is null)
+            throw new InvalidOperationException("読込後に取引先の選択表示が失われている");
+    }
+
+    /// <summary>
+    /// 絞り込みスモーク用の最小フェイク。実サーバを模して GetCustomers は呼ぶたびに新インスタンスを
+    /// 返す(参照等価では前回選択と一致しない)。ListInvoices に渡った customerId を記録する。
+    /// 一覧の絞り込みに使うメソッド以外は呼ばれない前提で未実装。
+    /// </summary>
+    private sealed class FilterFakeApi : IBillingApi
+    {
+        public int? LastCustomerId;
+        public bool ListInvoicesCalled;
+
+        public Task<List<CustomerDto>> GetCustomersAsync() => Task.FromResult(new List<CustomerDto>
+        {
+            new() { Id = 1, Name = "絞り込みA" },
+            new() { Id = 2, Name = "絞り込みB" },
+        });
+
+        public Task<List<InvoiceDto>> ListInvoicesAsync(int? customerId = null, string? from = null, string? to = null)
+        {
+            LastCustomerId = customerId;
+            ListInvoicesCalled = true;
+            return Task.FromResult(new List<InvoiceDto>());
+        }
+
+        public Task<InvoiceCreateResponse> CreateInvoiceAsync(InvoiceCreateRequest request) => throw new NotImplementedException();
+        public Task<InvoiceDto> GetInvoiceAsync(int id) => throw new NotImplementedException();
+        public Task<TaxRatesDto> GetTaxRatesAsync() => throw new NotImplementedException();
+        public Task<InvoiceDto> AddPaymentAsync(int invoiceId, int amount, string paidAt) => throw new NotImplementedException();
+        public Task<InvoiceDto> DeletePaymentAsync(int invoiceId, int paymentId) => throw new NotImplementedException();
+        public Task<List<MonthlyRowDto>> GetMonthlyReportAsync(string from, string to) => throw new NotImplementedException();
+        public string BuildInvoicePrintUrl(int invoiceId) => throw new NotImplementedException();
+        public Task<InvoiceImportResult> ImportInvoiceAsync(int customerId, string issueDate, byte[] csv) => throw new NotImplementedException();
+        public Task<IssuerDto?> GetIssuerAsync() => throw new NotImplementedException();
+        public Task SaveIssuerAsync(IssuerDto issuer) => throw new NotImplementedException();
+        public Task<CustomerDto> CreateCustomerAsync(string name) => throw new NotImplementedException();
+        public Task<CustomerDto> UpdateCustomerAsync(int id, string name) => throw new NotImplementedException();
+        public Task DeleteCustomerAsync(int id) => throw new NotImplementedException();
+        public Task<CustomerSummaryDto> GetCustomerSummaryAsync(int id) => throw new NotImplementedException();
+        public Task<CustomerImportResult> ImportCustomersAsync(byte[] csv) => throw new NotImplementedException();
     }
 
     // --- シナリオ: 入金画面(#0018) ----------------------------------------
