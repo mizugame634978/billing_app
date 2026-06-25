@@ -24,17 +24,19 @@ cd client
 dotnet run --project BillingClient   # 上部ナビ: 請求書作成 / 一覧 / 月次集計。サーバ起動済み前提
 ```
 
-## テスト(4レーン)
+## テスト(レーン)
 ```
-pwsh -File scripts/check.ps1         # 高速・決定的(自走の合図): server pytest + client VM/契約テスト
-pwsh -File scripts/view-tests.ps1    # ヘッドレス View テスト: アプリ起動なしで View をマウントしバインド検証(別レーン・要 WPF/Windows)
+pwsh -File scripts/check.ps1         # 高速・決定的(自走の合図): server pytest + client VM/契約テスト + client View テスト
+pwsh -File scripts/view-tests.ps1    # View テストだけを回すフォーカス用(中身は check と同じ BillingClient.ViewTests)
 pwsh -File scripts/ui-smoke.ps1      # UI スモーク: WPF を起動→操作→PNG 化して検証(別レーン・デスクトップ依存)
 pwsh -File scripts/integration.ps1   # 結合: クライアント↔実 FastAPI を実 HTTP で検証(別レーン・要 uv)
 ```
-- `check.ps1` だけが常時の合図。view-tests / ui-smoke / integration は重い/環境依存なので別レーン。
-- **テストピラミッド(WPF)**: VM単体(check)→ **view-tests(バインド/操作を高速検証)** → ui-smoke(実起動+PNG目視)。
-  画面をいじったら まず view-tests(秒)。起動・region/navigation・見た目の最終確認は ui-smoke。
-- view-tests は WPF版 React Testing Library(#0042)。アプリ起動も画面表示も不要で xUnit ランナー内で動く。
+- `check.ps1` だけが常時の合図。ヘッドレス View テストは画面を表示せず高速・決定的なので **check に内包**(#0043)。
+  ui-smoke / integration は重い/環境依存なので別レーン(マージ前 `check-all.ps1`)。
+- **テストピラミッド(WPF)**: VM単体 + **View テスト(バインド/操作を高速検証)** = check → ui-smoke(実起動+PNG目視)。
+  画面をいじったら check(秒)で裏取り。起動・region/navigation・見た目の最終確認は ui-smoke。
+- View テストは WPF版 React Testing Library(#0042)。アプリ起動も画面表示も不要で xUnit ランナー内で動く。
+  `view-tests.ps1` は「View だけ素早く回す」ためのフォーカス用ショートカット(check の部分集合)。
 - ui-smoke の使い方・シナリオ追加は skill `ui-smoke`(`.claude/skills/ui-smoke/`)。
 - 設計の整理は `docs/autonomy-harness.md` §4。
 
