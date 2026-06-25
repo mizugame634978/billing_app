@@ -1,6 +1,6 @@
 # #0042 ヘッドレス WPF View テスト基盤(WPF版 React Testing Library)
 
-- status: open
+- status: done
 - created: 2026-06-25
 
 ## 目的 / 背景
@@ -44,7 +44,7 @@
 - 既存 `scripts/ui-smoke.ps1` が引き続き緑(共有抽出で挙動不変)。`scripts/check.ps1` は従来どおり高速・緑。
 
 ## 結果(完了時に追記)
-- done: 2026-06-26(実装・テスト完了 / main マージは未)
+- done: 2026-06-26
 - 要点:
   - `BillingClient.ViewTests`(net10.0-windows / UseWPF / `Xunit.StaFact` 1.2.69)を新設。
     `ViewHarness.Mount<TView>(vm)` で View を生成・DataContext 明示設定・UserControl を直接
@@ -57,6 +57,7 @@
   - `scripts/view-tests.ps1` 新設、`check-all.ps1` に view-tests レーンを追加。
     検証時 check(53)/view-tests(17)/integration(7) は緑。ui-smoke は **開発サーバが :8000 で稼働中**だと
     `invoice-create-error`(サーバ停止を前提に失敗を期待)が赤になる環境依存に注意(本変更とは無関係)。
-- commits: 416b0a9, 0a5bbcc(ブランチ issue-0042-headless-view-tests。main 未マージ)
+- commits: 416b0a9, 0a5bbcc, 5eae5e9 → f58340f(--no-ff で main にマージ)。
+  マージ前に開発サーバ(:8000)を停止して check-all 全緑を確認(check + view-tests + ui-smoke + integration)。
 </content>
 </invoke>
