@@ -44,8 +44,19 @@
 - 既存 `scripts/ui-smoke.ps1` が引き続き緑(共有抽出で挙動不変)。`scripts/check.ps1` は従来どおり高速・緑。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-26(実装・テスト完了 / main マージは未)
 - 要点:
-- commits:
+  - `BillingClient.ViewTests`(net10.0-windows / UseWPF / `Xunit.StaFact` 1.2.69)を新設。
+    `ViewHarness.Mount<TView>(vm)` で View を生成・DataContext 明示設定・UserControl を直接
+    Measure/Arrange + `RenderTargetBitmap` でオフスクリーン実体化。全10シナリオ相当 = **17 [WpfFact]**
+    が **~1s** で緑(アプリ起動なし・PNGなし)。
+  - 操作プリミティブを `BillingClient/Testing/WpfInteraction.cs`(public)へ抽出し UiSmoke と共有。
+  - 学び: 未表示の `Window` は hwnd 紐付けまでコンテンツをレイアウトせず DataTemplate が実体化しない。
+    → Window に載せず UserControl を直接 Measure/Arrange する(master-detail の InvoiceDetailView 描画)。
+  - 歯の確認: `AmountRun` のバインドを壊すと表示更新テストが赤(Expected "300" / Actual "")になることを確認。
+  - `scripts/view-tests.ps1` 新設、`check-all.ps1` に view-tests レーンを追加。
+    検証時 check(53)/view-tests(17)/integration(7) は緑。ui-smoke は **開発サーバが :8000 で稼働中**だと
+    `invoice-create-error`(サーバ停止を前提に失敗を期待)が赤になる環境依存に注意(本変更とは無関係)。
+- commits: 416b0a9, 0a5bbcc(ブランチ issue-0042-headless-view-tests。main 未マージ)
 </content>
 </invoke>
