@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ヘッドレス View テスト(#0042): アプリを起動せず・画面に出さず、xUnit ランナー内で View を
+    マウントしてバインドを検証する高速レーン(WPF版 React Testing Library)。
+    WPF の型(UserControl/ControlTemplate)を生成するため net*-windows + UseWPF が要る。
+    STA スレッドは Xunit.StaFact の [WpfFact] が用意する。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NSubstitute" Version="5.3.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <!-- [WpfFact]/[StaFact]: STA スレッド + Dispatcher SynchronizationContext を構成(xunit v2 系の 1.2.x) -->
+    <PackageReference Include="Xunit.StaFact" Version="1.2.69" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- View は WPF アプリ側(BillingClient)に、VM/Model/フェイク用 IF は Core 側にある -->
+    <ProjectReference Include="..\BillingClient\BillingClient.csproj" />
+    <ProjectReference Include="..\BillingClient.Core\BillingClient.Core.csproj" />
+  </ItemGroup>
+
+</Project>

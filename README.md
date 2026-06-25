@@ -24,13 +24,17 @@ cd client
 dotnet run --project BillingClient   # 上部ナビ: 請求書作成 / 一覧 / 月次集計。サーバ起動済み前提
 ```
 
-## テスト(3レーン)
+## テスト(4レーン)
 ```
 pwsh -File scripts/check.ps1         # 高速・決定的(自走の合図): server pytest + client VM/契約テスト
+pwsh -File scripts/view-tests.ps1    # ヘッドレス View テスト: アプリ起動なしで View をマウントしバインド検証(別レーン・要 WPF/Windows)
 pwsh -File scripts/ui-smoke.ps1      # UI スモーク: WPF を起動→操作→PNG 化して検証(別レーン・デスクトップ依存)
 pwsh -File scripts/integration.ps1   # 結合: クライアント↔実 FastAPI を実 HTTP で検証(別レーン・要 uv)
 ```
-- `check.ps1` だけが常時の合図。ui-smoke / integration は重い/環境依存なので別レーン。
+- `check.ps1` だけが常時の合図。view-tests / ui-smoke / integration は重い/環境依存なので別レーン。
+- **テストピラミッド(WPF)**: VM単体(check)→ **view-tests(バインド/操作を高速検証)** → ui-smoke(実起動+PNG目視)。
+  画面をいじったら まず view-tests(秒)。起動・region/navigation・見た目の最終確認は ui-smoke。
+- view-tests は WPF版 React Testing Library(#0042)。アプリ起動も画面表示も不要で xUnit ランナー内で動く。
 - ui-smoke の使い方・シナリオ追加は skill `ui-smoke`(`.claude/skills/ui-smoke/`)。
 - 設計の整理は `docs/autonomy-harness.md` §4。
 
@@ -50,11 +54,11 @@ claude
 ```
 server/    FastAPI: domain / api / repository / db / render / config と pytest
 client/    WPF + Prism。Core(VM・Models・Services, UI非依存) / BillingClient(WPF本体)
-           / Tests(xUnit) / IntegrationTests(実サーバ e2e)
+           / Tests(xUnit) / ViewTests(ヘッドレス View テスト) / IntegrationTests(実サーバ e2e)
 docs/      設計・振り返りドキュメント(下記索引)
 issues/    issue 駆動の作業記録(1機能=1ファイル)
 requests/  ビジネス要望のバックログ(着手時に issues/ へ昇格)
-scripts/   check.ps1 / ui-smoke.ps1 / integration.ps1 / stop-check.ps1
+scripts/   check.ps1 / view-tests.ps1 / ui-smoke.ps1 / integration.ps1 / stop-check.ps1
 .claude/   Claude Code 設定(example をコピーして有効化)+ skills/ui-smoke
 ```
 

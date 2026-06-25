@@ -16,6 +16,7 @@ function Invoke-Lane([string]$name, [string]$script) {
 }
 
 Invoke-Lane 'check'       'scripts/check.ps1'
+Invoke-Lane 'view-tests'  'scripts/view-tests.ps1'
 Invoke-Lane 'ui-smoke'    'scripts/ui-smoke.ps1'
 Invoke-Lane 'integration' 'scripts/integration.ps1'
 
@@ -24,5 +25,5 @@ if ($failed.Count -gt 0) {
     Write-Host ("CHECK-ALL: FAILED -> " + ($failed -join ', '))
     exit 1
 }
-Write-Host 'CHECK-ALL: OK (check + ui-smoke + integration)'
+Write-Host 'CHECK-ALL: OK (check + view-tests + ui-smoke + integration)'
 exit 0

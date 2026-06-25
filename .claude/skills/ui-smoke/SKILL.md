@@ -11,6 +11,12 @@ Prism 起動パス(App → CreateShell → region 流し込み → Shell 表示)
 バインド/Command バグを、人が GUI を触らずに検出できる。デスクトップ依存なので `check.ps1` には
 入れない別レーン(`docs/autonomy-harness.md` §4)。
 
+> **まず view-tests を試す(#0042)**: 画面ごとのバインド/操作の細かい結線は、アプリ起動なしで秒で回る
+> ヘッドレス View テスト(`scripts/view-tests.ps1` / `client/BillingClient.ViewTests`)に寄せている。
+> ui-smoke は **実 Prism 起動・region/navigation・PNG 目視**(view-tests では見ない領域)の確認に使う。
+> 操作プリミティブ(`Find`/`Click`/`Pump`/`PumpUntil`)は `BillingClient.Testing.WpfInteraction` に
+> 抽出され、ui-smoke と view-tests で共有している。
+
 ## 実行手順
 
 1. スモークを走らせる(ビルド→実起動→操作→自動終了):

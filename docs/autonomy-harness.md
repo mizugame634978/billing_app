@@ -42,9 +42,10 @@
 
 ### ゲートの使い分け(#0024)
 - **内側ループ(常時・高速)= `scripts/check.ps1`**。1ターン内の編集→テスト→直すはこれ。
-- **マージ前(包括ゲート)= `scripts/check-all.ps1`**。`check` + `ui-smoke`(全シナリオ)+ `integration`
-  を順に回し、全緑で `CHECK-ALL: OK`。どれか失敗で非0 + 失敗レーン名を出す。外側ループはマージ前に
-  これを緑にする(UI/結合のリグレッションを取りこぼさない)。前提: uv(integration)・デスクトップ(ui-smoke)。
+- **マージ前(包括ゲート)= `scripts/check-all.ps1`**。`check` + `view-tests` + `ui-smoke`(全シナリオ)
+  + `integration` を順に回し、全緑で `CHECK-ALL: OK`。どれか失敗で非0 + 失敗レーン名を出す。外側ループは
+  マージ前にこれを緑にする(UI/結合のリグレッションを取りこぼさない)。前提: WPF/Windows(view-tests・
+  ui-smoke)・uv(integration)・デスクトップ(ui-smoke)。
 
 ### 結合スモークレーン(別レーン: `scripts/integration.ps1`)— #0021
 クライアントの `HttpBillingApi` ↔ 実 FastAPI の end-to-end を裏取りするレーン。check には入れない
@@ -56,8 +57,28 @@
 - 効果: TestClient(プロセス内)では通らない C#↔Python の HTTP 契約(snake_case・ステータス等)を
   実機で固定。#0010 の snake_case 未検証のような穴を塞ぐ。
 
+### ヘッドレス View テストレーン(別レーン: `scripts/view-tests.ps1`)— #0042
+WPF版 React Testing Library。**アプリ(Prism)を起動せず・画面に出さず**、xUnit ランナー内で個々の View を
+マウントして XAML バインドを検証する高速レーン。VM 単体テスト(check)では見えないバインドの結線を、
+ui-smoke の全起動(数十秒)を待たずに秒オーダーで裏取りする。check には入れない(WPF/Windows 依存)。
+- 仕組み: `BillingClient.ViewTests`(`Xunit.StaFact` の `[WpfFact]` で STA スレッド + Dispatcher を構成)。
+  `ViewHarness.Mount<TView>(vm)` が View を生成 → DataContext を明示設定 → UserControl を直接
+  Measure/Arrange + `RenderTargetBitmap` で**オフスクリーン実体化**(ContentControl/ItemsControl の
+  DataTemplate 展開・ItemContainer 生成・双方向書き戻しまで動く)。操作プリミティブ(`Find`/`Click`/
+  `Pump`/`PumpUntil`)は `BillingClient.Testing.WpfInteraction`(UiSmoke と共有)に委譲。
+  注意: 未表示の `Window` は hwnd に紐づくまでコンテンツをレイアウトしないので、Window には載せず
+  **UserControl を直接** Measure/Arrange する。
+- カバレッジ: `UiSmoke.AllScenarios` の全シナリオ相当(new-line-item / invoice-create(+error) /
+  invoice-list / invoice-list-filter(#0040 の「実 ComboBox × 実 LoadAsync」)/ payment / monthly-report /
+  csv-import / issuer / customers)を、画面ごとの `*ViewTests` に `[WpfFact]` で分解。
+- 確認方法: `pwsh -File scripts/view-tests.ps1`(exit 0)。画面をいじったら **まず これ**(秒)。
+- 歯の確認(#0040 の鉄則): 退行テストは赤を見て初めて効いていると言える。バインドを一時的に壊して
+  対応テストが赤になることを確認する(例: `AmountRun` の OneWay を外す → 表示更新テストが赤)。
+
 ### UI スモークレーン(別レーン: `scripts/ui-smoke.ps1`)— #0006 / #0007 / #0008
 WPF の起動＋操作の健全性を**エージェント自身で**裏取りするレーン。check には入れない(デスクトップ依存)。
+view-tests(#0042)導入後の役割分担: 画面ごとのバインド/操作の細かい結線は view-tests(高速)へ寄せ、
+ui-smoke は **実 Prism 起動・region/navigation・PNG 目視**(view-tests では見ない領域)に集中する。
 - 仕組み: 環境変数 `BILLING_UI_SMOKE`(成果物ディレクトリ)を付けて WPF を実起動 → 実際の Prism
   起動パス(App → CreateShell → region 流し込み → Shell 表示)を通す → 画面の操作シナリオ(入力→
   ボタンを UI Automation で実クリック)を流し込み、操作前後を `RenderTargetBitmap` で PNG に焼き、
@@ -99,7 +120,7 @@ issue を「1つ片付け→検証→マージ→次」と連続処理すると�
    「なし」なら停止。
 2. `issue-NNNN-slug` ブランチを切る。
 3. 実装。内側ループは `scripts/check.ps1`(高速)で回す。
-4. **マージ前に `scripts/check-all.ps1` を緑にする**(check + ui-smoke + integration)。
+4. **マージ前に `scripts/check-all.ps1` を緑にする**(check + view-tests + ui-smoke + integration)。
 5. `#NNNN` でコミット → `--no-ff` で main にマージ → issue に結果を追記して `status: done`。
 6. 1 に戻る。
 

@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using BillingClient.Core.Models;
 using BillingClient.Core.Services;
 using BillingClient.Core.ViewModels;
+using BillingClient.Testing;
 using BillingClient.Views;
 using Prism.Regions;
 
@@ -616,19 +617,13 @@ internal static class UiSmoke
 
     // --- 共通ヘルパ -----------------------------------------------------------
 
+    // 操作・検証プリミティブは BillingClient.Testing.WpfInteraction に集約(View テストと共有 — #0042)。
+    // ここは call site を変えないための薄い委譲。region 解決(ResolveView)と PNG 出力(SavePng)は
+    // 起動経路に依存するので UiSmoke 側に残す。
+
     /// <summary>視覚ツリーを深さ優先で辿って最初の T を返す(DataTemplate 内の要素探索用)。</summary>
     private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T hit) return hit;
-            var nested = FindVisualChild<T>(child);
-            if (nested is not null) return nested;
-        }
-        return null;
-    }
+        => WpfInteraction.FindVisualChild<T>(root);
 
     /// <summary>region に期待の View が載り、その DataContext が期待の VM か(疎結合配線の健全性)。</summary>
     private static TView ResolveView<TView, TViewModel>(IRegionManager regionManager, string regionName)
@@ -644,39 +639,17 @@ internal static class UiSmoke
     }
 
     private static T Named<T>(FrameworkElement root, string name) where T : class
-    {
-        if (root.FindName(name) is T t) return t;
-        throw new InvalidOperationException($"名前付き要素が見つからない: {name} ({typeof(T).Name})");
-    }
+        => WpfInteraction.Find<T>(root, name);
 
     /// <summary>ボタンを UI Automation の Invoke パターンで押す(実クリック相当)。</summary>
-    private static void Invoke(Button button)
-    {
-        var peer = new ButtonAutomationPeer(button);
-        var provider = (IInvokeProvider?)peer.GetPattern(PatternInterface.Invoke)
-            ?? throw new InvalidOperationException("Button が Invoke パターンを公開していない");
-        provider.Invoke();
-    }
+    private static void Invoke(Button button) => WpfInteraction.Click(button);
 
     /// <summary>保留中のディスパッチャ処理(バインド更新・CanExecute 再評価)を同期的に流し切る。</summary>
-    private static void Pump()
-    {
-        var frame = new DispatcherFrame();
-        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background,
-            new Action(() => frame.Continue = false));
-        Dispatcher.PushFrame(frame);
-    }
+    private static void Pump() => WpfInteraction.Pump();
 
     /// <summary>条件が満たされるまでディスパッチャを回す(非同期 API の継続が UI スレッドに戻るのを待つ)。</summary>
     private static void PumpUntil(Func<bool> condition, int timeoutMs = 5000)
-    {
-        var deadline = Environment.TickCount + timeoutMs;
-        while (!condition() && Environment.TickCount < deadline)
-        {
-            Pump();
-            System.Threading.Thread.Sleep(20);
-        }
-    }
+        => WpfInteraction.PumpUntil(condition, timeoutMs);
 
     /// <summary>Shell の視覚ツリーをオフスクリーンで PNG に焼く(画面表示の有無に依存しない)。</summary>
     private static void SavePng(Window window, string path)
