@@ -1,6 +1,6 @@
 # #0043 ヘッドレス View テストを内側ループ(check.ps1)に組み込む
 
-- status: open
+- status: done
 - created: 2026-06-26
 
 ## 目的 / 背景
@@ -26,6 +26,13 @@
 - 内側ループの所要時間が許容範囲(数秒〜十数秒)に収まることを確認。
 
 ## 結果(完了時に追記)
-- done:
+- done: 2026-06-26
 - 要点:
-- commits:
+  - `check.ps1` に `dotnet test BillingClient.ViewTests` を追加(server pytest + client VM + **View 17 件**)。
+    内側ループ所要は約18秒(View テストの追加分は数秒)。
+  - 歯の確認: `AmountRun` のバインドを壊すと `check.ps1` が exit 1(赤)になることを確認 → 内側ループで
+    バインドバグを検出できる。
+  - `check-all.ps1` から重複する view-tests レーンを削除(check が内包。二重実行回避)。`view-tests.ps1` は
+    「View だけ回す」フォーカス用として残す。
+  - サーバ停止後 `check-all` 全緑(check[+view-tests] + ui-smoke + integration)を確認。
+- commits: aa07993 → (--no-ff で main にマージ)
