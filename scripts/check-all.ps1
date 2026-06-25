@@ -15,8 +15,9 @@ function Invoke-Lane([string]$name, [string]$script) {
     if ($LASTEXITCODE -ne 0) { $script:failed += $name }
 }
 
+# check は server pytest + client VM + client View テストを内包する(#0043)。
+# view-tests を別レーンで重ねると二重実行になるので、ここでは check に任せる。
 Invoke-Lane 'check'       'scripts/check.ps1'
-Invoke-Lane 'view-tests'  'scripts/view-tests.ps1'
 Invoke-Lane 'ui-smoke'    'scripts/ui-smoke.ps1'
 Invoke-Lane 'integration' 'scripts/integration.ps1'
 
@@ -25,5 +26,5 @@ if ($failed.Count -gt 0) {
     Write-Host ("CHECK-ALL: FAILED -> " + ($failed -join ', '))
     exit 1
 }
-Write-Host 'CHECK-ALL: OK (check + view-tests + ui-smoke + integration)'
+Write-Host 'CHECK-ALL: OK (check[+view-tests] + ui-smoke + integration)'
 exit 0

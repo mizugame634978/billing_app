@@ -29,11 +29,14 @@
 - 無限ループ防止: 入力 JSON の `stop_hook_active` が true のときは即 exit 0。
 
 ## 4. 統一チェックの方針
-- **含む**: server `uv run pytest`、client `dotnet test BillingClient.Tests`(ViewModel)。
-  どちらもヘッドレス・決定的・高速。
-- **含めない**: WPF の UI テスト(Window の `Show()` がデスクトップ依存。無人ループだと不安定)。
+- **含む**: server `uv run pytest`、client `dotnet test BillingClient.Tests`(ViewModel)、
+  client `dotnet test BillingClient.ViewTests`(ヘッドレス View テスト=バインド検証。#0043 で内側ループへ昇格)。
+  いずれもヘッドレス・決定的・高速。View テストは**ウィンドウを表示せずオフスクリーンで完結**するので
+  内側ループに入れてよい(`Window.Show()` する ui-smoke とは性質が違う)。
+- **含めない**: UI スモーク(Window の `Show()` がデスクトップ依存。無人ループだと不安定)。
   重い統合テスト・実サーバ起動を伴う契約テストも check の外。人がいるときに明示実行する。
-- スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit を check に、重いものは別レーンに。
+- スケール時の注意: check が遅くなると内側ループが死ぬ。fast/unit(View テスト含む)を check に、
+  重いもの(ui-smoke/integration)は別レーンに。
 
 ### カバレッジ(#0025)
 - `scripts/coverage.ps1`(別レーン): server `pytest-cov` と client `coverlet` の行カバレッジ率を表示。
@@ -42,10 +45,10 @@
 
 ### ゲートの使い分け(#0024)
 - **内側ループ(常時・高速)= `scripts/check.ps1`**。1ターン内の編集→テスト→直すはこれ。
-- **マージ前(包括ゲート)= `scripts/check-all.ps1`**。`check` + `view-tests` + `ui-smoke`(全シナリオ)
-  + `integration` を順に回し、全緑で `CHECK-ALL: OK`。どれか失敗で非0 + 失敗レーン名を出す。外側ループは
-  マージ前にこれを緑にする(UI/結合のリグレッションを取りこぼさない)。前提: WPF/Windows(view-tests・
-  ui-smoke)・uv(integration)・デスクトップ(ui-smoke)。
+- **マージ前(包括ゲート)= `scripts/check-all.ps1`**。`check`(server pytest + client VM + View テストを内包)
+  + `ui-smoke`(全シナリオ)+ `integration` を順に回し、全緑で `CHECK-ALL: OK`。どれか失敗で非0 + 失敗
+  レーン名を出す。外側ループはマージ前にこれを緑にする(UI/結合のリグレッションを取りこぼさない)。
+  前提: WPF/Windows(check の View テスト・ui-smoke)・uv(integration)・デスクトップ(ui-smoke)。
 
 ### 結合スモークレーン(別レーン: `scripts/integration.ps1`)— #0021
 クライアントの `HttpBillingApi` ↔ 実 FastAPI の end-to-end を裏取りするレーン。check には入れない
@@ -57,10 +60,12 @@
 - 効果: TestClient(プロセス内)では通らない C#↔Python の HTTP 契約(snake_case・ステータス等)を
   実機で固定。#0010 の snake_case 未検証のような穴を塞ぐ。
 
-### ヘッドレス View テストレーン(別レーン: `scripts/view-tests.ps1`)— #0042
+### ヘッドレス View テスト(check 内包: `scripts/check.ps1` / 単体は `scripts/view-tests.ps1`)— #0042 / #0043
 WPF版 React Testing Library。**アプリ(Prism)を起動せず・画面に出さず**、xUnit ランナー内で個々の View を
-マウントして XAML バインドを検証する高速レーン。VM 単体テスト(check)では見えないバインドの結線を、
-ui-smoke の全起動(数十秒)を待たずに秒オーダーで裏取りする。check には入れない(WPF/Windows 依存)。
+マウントして XAML バインドを検証する高速層。VM 単体テストでは見えないバインドの結線を、ui-smoke の
+全起動(数十秒)を待たずに秒オーダーで裏取りする。画面を表示せずオフスクリーンで完結し高速・決定的なので
+**#0043 で内側ループ(`check.ps1`)へ昇格**(ui-smoke の `Window.Show()` 依存とは性質が違う)。
+`scripts/view-tests.ps1` は「View だけ素早く回す」フォーカス用に残す(中身は check と同じ)。
 - 仕組み: `BillingClient.ViewTests`(`Xunit.StaFact` の `[WpfFact]` で STA スレッド + Dispatcher を構成)。
   `ViewHarness.Mount<TView>(vm)` が View を生成 → DataContext を明示設定 → UserControl を直接
   Measure/Arrange + `RenderTargetBitmap` で**オフスクリーン実体化**(ContentControl/ItemsControl の
@@ -71,7 +76,8 @@ ui-smoke の全起動(数十秒)を待たずに秒オーダーで裏取りする
 - カバレッジ: `UiSmoke.AllScenarios` の全シナリオ相当(new-line-item / invoice-create(+error) /
   invoice-list / invoice-list-filter(#0040 の「実 ComboBox × 実 LoadAsync」)/ payment / monthly-report /
   csv-import / issuer / customers)を、画面ごとの `*ViewTests` に `[WpfFact]` で分解。
-- 確認方法: `pwsh -File scripts/view-tests.ps1`(exit 0)。画面をいじったら **まず これ**(秒)。
+- 確認方法: 内側ループの `pwsh -File scripts/check.ps1` に内包(View だけなら `scripts/view-tests.ps1`)。
+  画面をいじったら **まず check**(秒)で裏取りできる。
 - 歯の確認(#0040 の鉄則): 退行テストは赤を見て初めて効いていると言える。バインドを一時的に壊して
   対応テストが赤になることを確認する(例: `AmountRun` の OneWay を外す → 表示更新テストが赤)。
 
