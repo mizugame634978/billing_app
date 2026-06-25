@@ -35,15 +35,16 @@ public static class ViewHarness
 /// <summary>マウント済み View のハンドル。要素取得・実クリック・Dispatcher 同期を提供する。</summary>
 public sealed class MountedView<TView> : IDisposable where TView : FrameworkElement
 {
-    private readonly Window _host;
+    // 実シェル相当の論理サイズ。Window には載せない: 未表示の Window は hwnd に紐づくまで
+    // コンテンツをレイアウトせず、ContentControl/ItemsControl の DataTemplate が実体化しない。
+    // UserControl を直接 Measure/Arrange すれば、デスクトップ非依存で視覚ツリーまで生成できる。
+    private static readonly Size LayoutSize = new(1024, 768);
 
     public TView View { get; }
 
     internal MountedView(TView view)
     {
         View = view;
-        // 実シェル相当のサイズの非表示ウィンドウに載せる。Show() は呼ばない(デスクトップ非依存)。
-        _host = new Window { Width = 1024, Height = 768, Content = view };
     }
 
     /// <summary>x:Name で要素を取得する(無ければ説明的な例外)。</summary>
@@ -67,18 +68,20 @@ public sealed class MountedView<TView> : IDisposable where TView : FrameworkElem
     /// </summary>
     public void Realize()
     {
-        _host.Measure(new Size(_host.Width, _host.Height));
-        _host.Arrange(new Rect(0, 0, _host.Width, _host.Height));
-        _host.UpdateLayout();
+        View.Measure(LayoutSize);
+        View.Arrange(new Rect(new Point(), LayoutSize));
+        View.UpdateLayout();
 
-        // RenderTargetBitmap.Render は完全な描画パスを強制し、コンテナ生成・バインド評価まで確実に走らせる。
-        var rtb = new RenderTargetBitmap((int)_host.Width, (int)_host.Height, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(_host);
+        // RenderTargetBitmap.Render は完全な描画パスを強制し、ContentPresenter の DataTemplate 展開や
+        // ItemContainer 生成・バインド評価まで確実に走らせる(オフスクリーン・画面表示に依存しない)。
+        var rtb = new RenderTargetBitmap(
+            (int)LayoutSize.Width, (int)LayoutSize.Height, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(View);
         Pump();
     }
 
     public void Dispose()
     {
-        _host.Content = null; // View をツリーから外す(ウィンドウは Show していないので Close 不要)
+        // 未表示・ウィンドウ無しなので明示的な破棄は不要(GC に委ねる)。
     }
 }

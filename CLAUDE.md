@@ -21,6 +21,8 @@
   - `BillingClient.Core`: ViewModel/ロジック。**Prism.Core(UI非依存)** のみ参照 → xUnit でテスト可能。
   - `BillingClient`(予定): WPF の View/Shell。Prism.DryIoc で region・navigation を構成。
   - `BillingClient.Tests`: ViewModel のユニットテスト(xUnit + NSubstitute)。
+  - `BillingClient.ViewTests`: ヘッドレス View テスト(WPF版 React Testing Library)。アプリ起動なしで
+    View をマウントし XAML バインドを検証(Xunit.StaFact)。別レーン `scripts/view-tests.ps1`(#0042)。
 - なぜ Prism か / トレードオフ・ライセンス注意は `docs/library-choices.md`。
 
 ## 自走のための知識の置き場所(セッションを跨ぐための約束)
@@ -77,6 +79,7 @@ cd server; uv run pytest -q                   # サーバのテスト(自己検�
 cd server; uv run fastapi dev app/main.py     # 開発サーバ(http://127.0.0.1:8000、/docs でAPI)
 cd client; dotnet test BillingClient.Tests    # WPF の ViewModel テスト
 cd client; dotnet build                        # クライアント全体のビルド
+pwsh -File scripts/view-tests.ps1             # ヘッドレス View テスト(アプリ起動なしで View をマウントしバインド検証。別レーン/check 非対象。#0042)
 pwsh -File scripts/ui-smoke.ps1               # UI スモーク(WPF 起動+操作を PNG で自走確認。別レーン/check 非対象。skill `ui-smoke`)
 pwsh -File scripts/integration.ps1            # 結合スモーク(クライアント↔実 FastAPI を実HTTPで検証。別レーン/要 uv)
 pwsh -File scripts/check-all.ps1              # 包括ゲート(check + ui-smoke + integration)。マージ前に緑にする
